@@ -10,6 +10,7 @@ export const SettingsScreen = ({
   onChooseDifficulty,
   onToggleSound,
   onToggleHaptics,
+  onRateUs,
   onBack,
 }: {
   difficultyMode: DifficultyMode;
@@ -18,6 +19,7 @@ export const SettingsScreen = ({
   onChooseDifficulty: (mode: DifficultyMode) => void;
   onToggleSound: () => void;
   onToggleHaptics: () => void;
+  onRateUs: () => void;
   onBack: () => void;
 }) => (
   <ArcadeBackground>
@@ -59,6 +61,26 @@ export const SettingsScreen = ({
         value={hapticsEnabled}
         onPress={onToggleHaptics}
       />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Rate Us. Enjoying Color Rush? Leave us a review on Google Play."
+        onPress={onRateUs}
+        style={({ pressed }) => [
+          styles.rateUs,
+          pressed && styles.rateUsPressed,
+        ]}
+      >
+        <View style={styles.starBadge}>
+          <Text style={styles.star}>★</Text>
+        </View>
+        <View style={styles.rateCopy}>
+          <Text style={styles.label}>RATE US</Text>
+          <Text style={styles.caption}>
+            Enjoying Color Rush? Leave us a review on Google Play.
+          </Text>
+        </View>
+        <Text style={styles.arrow}>›</Text>
+      </Pressable>
       <PrimaryButton
         label="BACK TO ARCADE"
         onPress={onBack}
@@ -155,6 +177,30 @@ const styles = StyleSheet.create({
     paddingHorizontal: 17,
     paddingVertical: 12,
   },
+  rateUs: {
+    alignItems: 'center',
+    backgroundColor: '#302744',
+    borderColor: '#79612C',
+    borderRadius: 18,
+    borderWidth: 1,
+    flexDirection: 'row',
+    gap: 13,
+    minHeight: 82,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+  },
+  rateUsPressed: { opacity: 0.78, transform: [{ scale: 0.99 }] },
+  starBadge: {
+    alignItems: 'center',
+    backgroundColor: '#FDE047',
+    borderRadius: 15,
+    height: 38,
+    justifyContent: 'center',
+    width: 38,
+  },
+  star: { color: '#382A0A', fontSize: 22, fontWeight: '900' },
+  rateCopy: { flex: 1 },
+  arrow: { color: '#FDE047', fontSize: 28, fontWeight: '700' },
   toggleCopy: { flex: 1 },
   toggle: {
     alignItems: 'center',
