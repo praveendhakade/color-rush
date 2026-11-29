@@ -12,6 +12,11 @@ import { useGameTimer } from '@/src/hooks/useGameTimer';
 import { feedback } from '@/src/services/Feedback';
 import { rewardedAdService } from '@/src/services/RewardedAdService';
 import {
+  requestAutomaticReview,
+  reviewStorage,
+} from '@/src/services/ReviewService';
+import { openPlayStoreListing } from '@/src/services/RateUs';
+import {
   DEFAULT_STORED_DATA,
   gameStorage,
   createPlayer,
@@ -43,6 +48,12 @@ export default function Index() {
   const [scoreScale] = useState(() => new Animated.Value(1));
   const handledRewards = useRef(new Set<string>());
   const rewardPending = useRef(false);
+  const resultSave = useRef<Promise<{
+    saved: boolean;
+    isPersonalBest: boolean;
+  }> | null>(null);
+  const gameGeneration = useRef(0);
+  const sessionRecorded = useRef(false);
   const timerControls = useRef<{
     start: (durationMs: number) => void;
     stop: () => void;
@@ -63,6 +74,10 @@ export default function Index() {
         if (active) setState(engine.loadBestScore(active.statistics.bestScore));
       }
       setLoaded(true);
+      if (!sessionRecorded.current) {
+        sessionRecorded.current = true;
+        void reviewStorage.recordAppSession();
+      }
     });
   }, [engine]);
 
@@ -92,10 +107,11 @@ export default function Index() {
   }, [stored]);
 
   const persistResult = useCallback(
-    (result: GameState) => {
+    async (result: GameState) => {
       const ownerId = sessionPlayerId.current;
       const owner = stored.profiles.find((profile) => profile.id === ownerId);
-      if (!owner) return;
+      if (!owner) return { saved: false, isPersonalBest: false };
+      const isPersonalBest = result.score > owner.statistics.bestScore;
       const playedAt = new Date().toISOString();
       const updated: PlayerProfile = {
         ...owner,
@@ -134,7 +150,11 @@ export default function Index() {
         scoreRecords: records,
       };
       setStored(next);
-      void gameStorage.save(next);
+      const saved = await gameStorage.save(next);
+      if (saved) {
+        await reviewStorage.recordCompletedGame();
+      }
+      return { saved, isPersonalBest };
     },
     [difficultyMode, stored],
   );
@@ -144,7 +164,7 @@ export default function Index() {
     const finalState = engine.endGame();
     setState(finalState);
     setGameResult(result);
-    persistResult(finalState);
+    resultSave.current = persistResult(finalState);
     feedback.haptic('gameover');
     feedback.sound('gameover');
     setScreen('gameOver');
@@ -184,6 +204,8 @@ export default function Index() {
     setSessionPlayerIdForDisplay(stored.activeProfileId);
     sessionCorrect.current = 0;
     sessionWrong.current = 0;
+    gameGeneration.current += 1;
+    resultSave.current = null;
     const next = engine.startGame();
     setState(next);
     setGameResult(null);
@@ -275,6 +297,20 @@ export default function Index() {
     setState(engine.resetGame());
     setGameResult(null);
     setScreen('home');
+    const pendingSave = resultSave.current;
+    const generation = gameGeneration.current;
+    if (pendingSave) {
+      void pendingSave.then(({ saved, isPersonalBest }) => {
+        if (saved && isPersonalBest && generation === gameGeneration.current) {
+          requestIdleCallback(
+            () => {
+              void requestAutomaticReview(true);
+            },
+            { timeout: 1000 },
+          );
+        }
+      });
+    }
   }, [engine, stopTimer]);
 
   const activeProfile = stored.profiles.find(
@@ -427,6 +463,7 @@ export default function Index() {
         onChooseDifficulty={chooseDifficulty}
         onToggleSound={toggleSound}
         onToggleHaptics={toggleHaptics}
+        onRateUs={() => void openPlayStoreListing()}
         onBack={() => setScreen('home')}
       />
     );

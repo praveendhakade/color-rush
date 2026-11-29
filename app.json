@@ -7,6 +7,7 @@
     "scheme": "colorrush",
     "android": {
       "package": "com.alphaprogaming24.colorrush",
+      "playStoreUrl": "https://play.google.com/store/apps/details?id=com.alphaprogaming24.colorrush",
       "versionCode": 3,
       "permissions": ["android.permission.VIBRATE"],
       "blockedPermissions": ["android.permission.RECORD_AUDIO"]

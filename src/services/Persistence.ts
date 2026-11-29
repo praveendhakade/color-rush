@@ -250,11 +250,13 @@ export const gameStorage = {
       return DEFAULT_STORED_DATA;
     }
   },
-  async save(data: StoredGameData): Promise<void> {
+  async save(data: StoredGameData): Promise<boolean> {
     try {
       await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      return true;
     } catch {
       /* Core gameplay remains available offline. */
+      return false;
     }
   },
 };
