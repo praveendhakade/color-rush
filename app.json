@@ -2,13 +2,15 @@
   "expo": {
     "name": "Color Rush",
     "slug": "color-rush",
-    "version": "0.1.2",
+    "version": "0.1.3",
+    "icon": "./assets/icon/App Icon.png",
     "userInterfaceStyle": "dark",
     "scheme": "colorrush",
     "android": {
+      "icon": "./assets/icon/App Icon.png",
       "package": "com.alphaprogaming24.colorrush",
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.alphaprogaming24.colorrush",
-      "versionCode": 3,
+      "versionCode": 4,
       "permissions": ["android.permission.VIBRATE"],
       "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
