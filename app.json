@@ -30,7 +30,11 @@
       ],
       [
         "expo-audio",
-        { "recordAudioAndroid": false, "microphonePermission": false }
+         {
+          "recordAudioAndroid": false,
+          "microphonePermission": false,
+          "enableBackgroundPlayback": false
+        }
       ]
     ],
     "experiments": {
