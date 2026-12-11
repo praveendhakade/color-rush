@@ -21,7 +21,7 @@ export interface RewardedAdService {
   showPrivacyOptions(): Promise<void>;
 }
 
-const productionUnitId = process.env.EXPO_PUBLIC_ADMOB_REWARDED_ANDROID_ID;
+const productionUnitId = process.env.ADMOB_REWARDED_ANDROID_ID;
 const adUnitId = __DEV__ ? TestIds.REWARDED : productionUnitId;
 const isSupported =
   Boolean(adUnitId) &&
