@@ -13,6 +13,19 @@ jest.mock('@/src/hooks/useReducedMotion', () => ({
   useReducedMotion: () => true,
 }));
 
+jest.mock('@/src/services/RewardedAdService', () => ({
+  rewardedAdService: {
+    isAvailable: jest.fn().mockResolvedValue(true),
+    prepare: jest.fn().mockResolvedValue(true),
+    isPrivacyOptionsRequired: jest.fn().mockReturnValue(false),
+    showPrivacyOptions: jest.fn().mockResolvedValue(undefined),
+    showRewardedAd: jest.fn().mockResolvedValue({
+      status: 'rewarded',
+      transactionId: 'gameplay-test-reward',
+    }),
+  },
+}));
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn().mockResolvedValue(null),
   setItem: jest.fn().mockResolvedValue(null),
@@ -103,17 +116,25 @@ describe('complete gameplay loop', () => {
     expect(view.getByLabelText('PLAY NOW')).toBeTruthy();
   });
 
-  it('shows lives and resumes the same run after a development reward', async () => {
+  it('resumes the same run with exactly one life after a confirmed reward', async () => {
     const view = render(<App />);
     await createFirstPlayer(view);
     fireEvent.press(view.getByTestId('play-button'));
     expect(view.getByLabelText('3 lives remaining')).toBeTruthy();
+    const target = getTarget(view);
+    fireEvent.press(view.getAllByLabelText(`${target} tile`)[0]!);
+    expect(view.getByText('SCORE 200')).toBeTruthy();
     makeMistakes(view, 3);
-    fireEvent.press(view.getByLabelText('WATCH AD & CONTINUE (DEV)'));
+    expect(view.getByText('WATCH AN AD TO GET 1 EXTRA LIFE')).toBeTruthy();
+    fireEvent.press(view.getByTestId('rewarded-revive-button'));
     await waitFor(() =>
       expect(view.getByLabelText('1 lives remaining')).toBeTruthy(),
     );
+    expect(view.getByText('SCORE 200')).toBeTruthy();
     expect(view.queryByText("DON'T GIVE UP!")).toBeNull();
+
+    makeMistakes(view, 1);
+    expect(view.getByText('GAME OVER')).toBeTruthy();
   });
 
   it('saves difficulty and sound choices from settings', async () => {

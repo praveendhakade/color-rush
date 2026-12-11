@@ -1,39 +1,173 @@
+import { Platform } from 'react-native';
+import {
+  AdEventType,
+  AdsConsent,
+  AdsConsentPrivacyOptionsRequirementStatus,
+  MobileAds,
+  RewardedAd,
+  RewardedAdEventType,
+  TestIds,
+} from 'react-native-google-mobile-ads';
+
 export type RewardedAdResult =
   | { status: 'rewarded'; transactionId: string }
   | { status: 'cancelled' | 'failed' | 'unavailable' };
 
 export interface RewardedAdService {
   isAvailable(): Promise<boolean>;
+  prepare(): Promise<boolean>;
   showRewardedAd(): Promise<RewardedAdResult>;
+  isPrivacyOptionsRequired(): boolean;
+  showPrivacyOptions(): Promise<void>;
 }
 
-/** Deterministic test helper; only the guarded development service is app-wired. */
-export const createRewardedAdSimulator = (
-  outcome: RewardedAdResult,
-): RewardedAdService => ({
-  isAvailable: async () => true,
-  showRewardedAd: async () => outcome,
-});
+const productionUnitId = process.env.EXPO_PUBLIC_ADMOB_REWARDED_ANDROID_ID;
+const adUnitId = __DEV__ ? TestIds.REWARDED : productionUnitId;
+const isSupported = Platform.OS === 'android' && Boolean(adUnitId);
 
-const unavailableService: RewardedAdService = {
-  isAvailable: async () => false,
-  showRewardedAd: async () => ({ status: 'unavailable' }),
-};
+type AdInstance = ReturnType<typeof RewardedAd.createForAdRequest>;
 
-let developmentRewardSequence = 0;
+class GoogleRewardedAdService implements RewardedAdService {
+  private ad: AdInstance | null = null;
+  private loadPromise: Promise<boolean> | null = null;
+  private initialized = false;
+  private initializing: Promise<boolean> | null = null;
+  private transactionSequence = 0;
+  private privacyOptionsRequired = false;
 
-/** Development-only simulator. Production builds never select this service. */
-const developmentService: RewardedAdService = {
-  isAvailable: async () => __DEV__,
-  showRewardedAd: async () =>
-    __DEV__
-      ? {
-          status: 'rewarded',
-          transactionId: `dev-${Date.now()}-${developmentRewardSequence++}`,
+  async isAvailable(): Promise<boolean> {
+    return isSupported;
+  }
+
+  isPrivacyOptionsRequired(): boolean {
+    return this.privacyOptionsRequired;
+  }
+
+  async showPrivacyOptions(): Promise<void> {
+    const info = await AdsConsent.showPrivacyOptionsForm();
+    this.privacyOptionsRequired =
+      info.privacyOptionsRequirementStatus ===
+      AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
+    this.ad?.destroy();
+    this.ad = null;
+    this.initialized = false;
+  }
+
+  async prepare(): Promise<boolean> {
+    if (!isSupported) return false;
+    if (this.ad?.loaded) return true;
+    if (this.loadPromise) return this.loadPromise;
+
+    this.loadPromise = this.loadAd();
+    try {
+      return await this.loadPromise;
+    } catch {
+      return false;
+    } finally {
+      this.loadPromise = null;
+    }
+  }
+
+  async showRewardedAd(): Promise<RewardedAdResult> {
+    if (!(await this.prepare()) || !this.ad) return { status: 'unavailable' };
+
+    const ad = this.ad;
+    this.ad = null;
+    return new Promise<RewardedAdResult>((resolve) => {
+      let earnedReward = false;
+      let settled = false;
+      const subscriptions: Array<() => void> = [];
+      const finish = (result: RewardedAdResult) => {
+        if (settled) return;
+        settled = true;
+        subscriptions.forEach((unsubscribe) => unsubscribe());
+        ad.destroy();
+        resolve(result);
+      };
+
+      subscriptions.push(
+        ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
+          earnedReward = true;
+        }),
+        ad.addAdEventListener(AdEventType.CLOSED, () => {
+          finish(
+            earnedReward
+              ? {
+                  status: 'rewarded',
+                  transactionId: `admob-${Date.now()}-${this.transactionSequence++}`,
+                }
+              : { status: 'cancelled' },
+          );
+        }),
+        ad.addAdEventListener(AdEventType.ERROR, () => {
+          finish({ status: 'failed' });
+        }),
+      );
+
+      void ad.show().catch(() => finish({ status: 'failed' }));
+    });
+  }
+
+  private async loadAd(): Promise<boolean> {
+    if (!isSupported || !adUnitId) return false;
+    if (!(await this.initialize())) return false;
+
+    const ad = RewardedAd.createForAdRequest(adUnitId);
+    this.ad = ad;
+    return new Promise<boolean>((resolve) => {
+      let settled = false;
+      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const subscriptions: Array<() => void> = [];
+      const finish = (loaded: boolean) => {
+        if (settled) return;
+        settled = true;
+        if (timeout) clearTimeout(timeout);
+        subscriptions.forEach((unsubscribe) => unsubscribe());
+        if (!loaded) {
+          ad.destroy();
+          if (this.ad === ad) this.ad = null;
         }
-      : { status: 'unavailable' },
-};
+        resolve(loaded);
+      };
 
-export const rewardedAdService: RewardedAdService = __DEV__
-  ? developmentService
-  : unavailableService;
+      subscriptions.push(
+        ad.addAdEventListener(RewardedAdEventType.LOADED, () => finish(true)),
+        ad.addAdEventListener(AdEventType.ERROR, () => finish(false)),
+      );
+      timeout = setTimeout(() => finish(false), 20000);
+      ad.load();
+    });
+  }
+
+  private async initialize(): Promise<boolean> {
+    if (this.initialized) return true;
+    if (this.initializing) return this.initializing;
+
+    this.initializing = (async () => {
+      try {
+        const consentInfo = await AdsConsent.requestInfoUpdate();
+        const updatedConsent =
+          await AdsConsent.loadAndShowConsentFormIfRequired();
+        this.privacyOptionsRequired =
+          updatedConsent.privacyOptionsRequirementStatus ===
+          AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
+        if (!consentInfo.canRequestAds && !updatedConsent.canRequestAds)
+          return false;
+        await MobileAds().initialize();
+        this.initialized = true;
+        return true;
+      } catch {
+        return false;
+      }
+    })();
+
+    try {
+      return await this.initializing;
+    } finally {
+      this.initializing = null;
+    }
+  }
+}
+
+export const rewardedAdService: RewardedAdService =
+  new GoogleRewardedAdService();

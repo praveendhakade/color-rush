@@ -4,12 +4,18 @@
     "appVersionSource": "remote"
   },
   "build": {
-    "development": { "developmentClient": true, "distribution": "internal" },
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": { "APP_ENV": "development" }
+    },
     "preview": {
       "distribution": "internal",
+      "env": { "APP_ENV": "development" },
       "android": { "buildType": "apk" }
     },
     "production": {
+      "env": { "APP_ENV": "production" },
       "android": { "buildType": "app-bundle" },
       "autoIncrement": true
     }
