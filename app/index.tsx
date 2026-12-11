@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated } from 'react-native';
+import { Animated, AppState } from 'react-native';
 import { GameOverScreen } from '@/src/screens/GameOverScreen';
 import { GameplayScreen } from '@/src/screens/GameplayScreen';
 import { HomeScreen } from '@/src/screens/HomeScreen';
@@ -48,6 +48,13 @@ export default function Index() {
   const [scoreScale] = useState(() => new Animated.Value(1));
   const handledRewards = useRef(new Set<string>());
   const rewardPending = useRef(false);
+  const mounted = useRef(true);
+  const [reviveBusy, setReviveBusy] = useState(false);
+  const [reviveMessage, setReviveMessage] = useState<string | null>(null);
+  const [privacyOptionsRequired, setPrivacyOptionsRequired] = useState(false);
+  const [privacyOptionsError, setPrivacyOptionsError] = useState<string | null>(
+    null,
+  );
   const resultSave = useRef<Promise<{
     saved: boolean;
     isPersonalBest: boolean;
@@ -58,6 +65,13 @@ export default function Index() {
     start: (durationMs: number) => void;
     stop: () => void;
   }>({ start: () => undefined, stop: () => undefined });
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     gameStorage.load().then((data) => {
@@ -74,12 +88,22 @@ export default function Index() {
         if (active) setState(engine.loadBestScore(active.statistics.bestScore));
       }
       setLoaded(true);
+      void rewardedAdService.prepare().then(() => {
+        setPrivacyOptionsRequired(rewardedAdService.isPrivacyOptionsRequired());
+      });
       if (!sessionRecorded.current) {
         sessionRecorded.current = true;
         void reviewStorage.recordAppSession();
       }
     });
   }, [engine]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') void rewardedAdService.prepare();
+    });
+    return () => subscription.remove();
+  }, []);
 
   const chooseDifficulty = useCallback(
     (mode: DifficultyMode) => {
@@ -91,6 +115,22 @@ export default function Index() {
     },
     [engine, stored],
   );
+
+  const showPrivacyOptions = useCallback(async () => {
+    setPrivacyOptionsError(null);
+    try {
+      await rewardedAdService.showPrivacyOptions();
+      if (!mounted.current) return;
+      setPrivacyOptionsRequired(rewardedAdService.isPrivacyOptionsRequired());
+      void rewardedAdService.prepare();
+    } catch {
+      if (mounted.current) {
+        setPrivacyOptionsError(
+          'Privacy options could not be opened. Try again.',
+        );
+      }
+    }
+  }, []);
 
   const toggleSound = useCallback(() => {
     const next = { ...stored, soundEnabled: !stored.soundEnabled };
@@ -200,11 +240,14 @@ export default function Index() {
 
   const startGame = useCallback(() => {
     stopTimer();
+    void rewardedAdService.prepare();
     sessionPlayerId.current = stored.activeProfileId;
     setSessionPlayerIdForDisplay(stored.activeProfileId);
     sessionCorrect.current = 0;
     sessionWrong.current = 0;
     gameGeneration.current += 1;
+    handledRewards.current.clear();
+    setReviveMessage(null);
     resultSave.current = null;
     const next = engine.startGame();
     setState(next);
@@ -268,21 +311,32 @@ export default function Index() {
     if (rewardPending.current || engine.getState().status !== 'reviveOffer')
       return;
     rewardPending.current = true;
+    setReviveBusy(true);
+    setReviveMessage(null);
     try {
-      if (!(await rewardedAdService.isAvailable())) return;
       const outcome = await rewardedAdService.showRewardedAd();
-      if (
-        outcome.status !== 'rewarded' ||
-        handledRewards.current.has(outcome.transactionId)
-      )
+      if (!mounted.current) return;
+      if (outcome.status !== 'rewarded') {
+        setReviveMessage(
+          outcome.status === 'cancelled'
+            ? 'No extra life was earned. You can try again.'
+            : outcome.status === 'failed'
+              ? 'The ad could not be shown. Please try again.'
+              : 'A rewarded ad is not available right now. Please try again later.',
+        );
         return;
+      }
+      if (handledRewards.current.has(outcome.transactionId)) return;
       handledRewards.current.add(outcome.transactionId);
       const next = engine.grantRevive();
       if (next.status !== 'playing') return;
       setState(next);
       startTimer(next.timeRemaining);
+    } catch {
+      setReviveMessage('The ad could not be shown. Please try again.');
     } finally {
       rewardPending.current = false;
+      if (mounted.current) setReviveBusy(false);
     }
   }, [engine, startTimer]);
 
@@ -464,6 +518,9 @@ export default function Index() {
         onToggleSound={toggleSound}
         onToggleHaptics={toggleHaptics}
         onRateUs={() => void openPlayStoreListing()}
+        privacyOptionsRequired={privacyOptionsRequired}
+        privacyOptionsError={privacyOptionsError}
+        onPrivacyOptions={() => void showPrivacyOptions()}
         onBack={() => setScreen('home')}
       />
     );
@@ -492,6 +549,8 @@ export default function Index() {
       onRestart={startGame}
       onHome={goHome}
       onRevive={revive}
+      reviveBusy={reviveBusy}
+      reviveMessage={reviveMessage}
       onEndGame={endRun}
     />
   );

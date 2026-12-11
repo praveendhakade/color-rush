@@ -11,6 +11,9 @@ export const SettingsScreen = ({
   onToggleSound,
   onToggleHaptics,
   onRateUs,
+  privacyOptionsRequired,
+  privacyOptionsError,
+  onPrivacyOptions,
   onBack,
 }: {
   difficultyMode: DifficultyMode;
@@ -20,6 +23,9 @@ export const SettingsScreen = ({
   onToggleSound: () => void;
   onToggleHaptics: () => void;
   onRateUs: () => void;
+  privacyOptionsRequired: boolean;
+  privacyOptionsError: string | null;
+  onPrivacyOptions: () => void;
   onBack: () => void;
 }) => (
   <ArcadeBackground>
@@ -81,6 +87,20 @@ export const SettingsScreen = ({
         </View>
         <Text style={styles.arrow}>›</Text>
       </Pressable>
+      {privacyOptionsRequired && (
+        <View style={styles.privacyOptions}>
+          <PrimaryButton
+            label="PRIVACY OPTIONS"
+            onPress={onPrivacyOptions}
+            variant="secondary"
+          />
+          {privacyOptionsError && (
+            <Text accessibilityRole="alert" style={styles.privacyError}>
+              {privacyOptionsError}
+            </Text>
+          )}
+        </View>
+      )}
       <PrimaryButton
         label="BACK TO ARCADE"
         onPress={onBack}
@@ -190,6 +210,8 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
   },
   rateUsPressed: { opacity: 0.78, transform: [{ scale: 0.99 }] },
+  privacyOptions: { gap: 8 },
+  privacyError: { color: '#FDE047', fontSize: 12, textAlign: 'center' },
   starBadge: {
     alignItems: 'center',
     backgroundColor: '#FDE047',

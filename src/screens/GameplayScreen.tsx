@@ -23,6 +23,8 @@ export const GameplayScreen = ({
   onRestart,
   onHome,
   onRevive,
+  reviveBusy,
+  reviveMessage,
   onEndGame,
 }: {
   state: GameState;
@@ -34,6 +36,8 @@ export const GameplayScreen = ({
   onRestart: () => void;
   onHome: () => void;
   onRevive: () => void;
+  reviveBusy: boolean;
+  reviveMessage: string | null;
   onEndGame: () => void;
 }) => {
   const [gridSize, setGridSize] = useState({ width: 0, height: 0 });
@@ -92,19 +96,33 @@ export const GameplayScreen = ({
             style={[styles.lives, { transform: [{ scale: lifeScale }] }]}
           >
             {[0, 1, 2].map((index) => (
-              <Text key={index} style={index < state.lives ? styles.heart : styles.lostHeart}>
+              <Text
+                key={index}
+                style={index < state.lives ? styles.heart : styles.lostHeart}
+              >
                 {index < state.lives ? '\u2665' : '\u2661'}
               </Text>
             ))}
           </Animated.View>
-          <Text accessibilityLabel="Pause game" accessibilityRole="button" onPress={onPause} style={styles.pauseButton}>
+          <Text
+            accessibilityLabel="Pause game"
+            accessibilityRole="button"
+            onPress={onPause}
+            style={styles.pauseButton}
+          >
             {'\u23f8'}
           </Text>
           <Text style={styles.level}>LEVEL {state.level}</Text>
         </View>
         <View style={styles.scoreRow}>
-          {state.combo > 0 ? <Text style={styles.combo}>COMBO x{state.combo}</Text> : <View />}
-          <Animated.Text style={[styles.score, { transform: [{ scale: scoreScale }] }]}>
+          {state.combo > 0 ? (
+            <Text style={styles.combo}>COMBO x{state.combo}</Text>
+          ) : (
+            <View />
+          )}
+          <Animated.Text
+            style={[styles.score, { transform: [{ scale: scoreScale }] }]}
+          >
             SCORE {state.score}
           </Animated.Text>
           <View />
@@ -135,7 +153,8 @@ export const GameplayScreen = ({
             <>
               <Text style={styles.title}>DON&apos;T GIVE UP!</Text>
               <Text style={styles.pauseScore}>
-                YOU&apos;VE GOT {state.lives} {state.lives === 1 ? 'LIFE' : 'LIVES'} LEFT
+                YOU&apos;VE GOT {state.lives}{' '}
+                {state.lives === 1 ? 'LIFE' : 'LIVES'} LEFT
               </Text>
               <PrimaryButton label="TAP TO CONTINUE" onPress={onResume} />
               <PrimaryButton label="RESTART" onPress={onRestart} />
@@ -159,17 +178,19 @@ export const GameplayScreen = ({
           <Text style={styles.reviveScore}>
             YOUR CURRENT RUN{`\n`}SCORE: {state.score}
           </Text>
-          <Text style={styles.adNote}>
-            {__DEV__
-              ? 'DEV-ONLY REWARDED AD SIMULATION'
-              : 'REWARDED ADS COMING SOON'}
-          </Text>
+          <Text style={styles.adNote}>WATCH AN AD TO GET 1 EXTRA LIFE</Text>
+          {reviveMessage && (
+            <Text accessibilityRole="alert" style={styles.reviveMessage}>
+              {reviveMessage}
+            </Text>
+          )}
           <PrimaryButton
+            testID="rewarded-revive-button"
             label={
-              __DEV__ ? 'WATCH AD & CONTINUE (DEV)' : 'REWARDED ADS COMING SOON'
+              reviveBusy ? 'LOADING REWARDED AD...' : 'WATCH AD - GET +1 LIFE'
             }
             onPress={onRevive}
-            disabled={!__DEV__}
+            disabled={reviveBusy}
           />
           <PrimaryButton label="END GAME" onPress={onEndGame} />
         </View>
@@ -206,9 +227,27 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   headerRow: { alignItems: 'center', flexDirection: 'row' },
-  scoreRow: { alignItems: 'center', flexDirection: 'row', justifyContent: 'center', marginTop: 8, position: 'relative' },
-  score: { color: '#FFFFFF', flex: 1, fontSize: 23, fontWeight: '900', textAlign: 'center' },
-  level: { color: '#C4C1E0', flex: 1, fontSize: 17, fontWeight: '800', textAlign: 'right' },
+  scoreRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 8,
+    position: 'relative',
+  },
+  score: {
+    color: '#FFFFFF',
+    flex: 1,
+    fontSize: 23,
+    fontWeight: '900',
+    textAlign: 'center',
+  },
+  level: {
+    color: '#C4C1E0',
+    flex: 1,
+    fontSize: 17,
+    fontWeight: '800',
+    textAlign: 'right',
+  },
   lives: { flex: 1, flexDirection: 'row', gap: 7 },
   heart: { color: '#FB7185', fontSize: 26, fontWeight: '900' },
   lostHeart: { color: '#6B6684', fontSize: 26, fontWeight: '900' },
@@ -236,7 +275,19 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: 'center',
   },
-  combo: { color: '#FDE047', fontSize: 17, fontWeight: '900', left: 0, position: 'absolute' },
+  reviveMessage: {
+    color: '#FDE047',
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  combo: {
+    color: '#FDE047',
+    fontSize: 17,
+    fontWeight: '900',
+    left: 0,
+    position: 'absolute',
+  },
   timerTrack: {
     backgroundColor: '#353052',
     borderRadius: 6,

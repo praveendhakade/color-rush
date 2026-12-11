@@ -1,9 +1,9 @@
-# Privacy draft — review required
+# Privacy draft - review required
 
-Color Rush works offline. It stores player display names, built-in avatar IDs, individual score records and statistics, and game preferences only in application storage on the device. Existing installations migrate the saved best score and available aggregate statistics to a local “Player 1” profile. The app has no account system, analytics, advertising SDK, backend, or online leaderboard.
+Color Rush stores player display names, built-in avatar IDs, individual score records and statistics, and game preferences in application storage on the device. Existing installations migrate saved best scores and available aggregate statistics to a local "Player 1" profile. The app has no account system, analytics SDK, backend, or online leaderboard.
+
+The app includes Google's Google Mobile Ads SDK to show an optional rewarded video when a player chooses to request an extra life. Google states that the SDK may automatically collect and share IP address, user product interactions, diagnostics, and device/account identifiers for advertising, analytics, and fraud prevention. The app uses Google's User Messaging Platform consent flow before initializing ads. Review Google's [Google Play data disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure) and configure consent and privacy messages in AdMob before release.
 
 Local profiles and scores may be lost if the user clears application data or uninstalls the app. Backup and restore are not currently available.
 
-Before release, review this document against the final app behavior and Google Play's current Data safety requirements. Do not make legal or policy-compliance claims from this draft.
-
-Any future analytics, ads, or online feature must document its SDK, purpose, data collected, retention, sharing, and opt-out behavior here before integration.
+Before release, review this document against the final app behavior and Google Play's current Data safety requirements. Confirm SDK data practices, consent messages, data retention and sharing details, and applicable privacy choices against the final AdMob configuration. Do not make legal or policy-compliance claims from this draft.
