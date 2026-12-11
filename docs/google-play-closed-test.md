@@ -12,6 +12,7 @@ This is an operational checklist, not legal or policy advice. Verify each item i
 - [ ] Create a closed testing track, add the intended tester list or Google Group, and add a feedback email or URL.
 - [ ] Enable Google Play Android Developer API access, create a least-privilege service account, grant it the Play Console release permission, and save its JSON only as the GitHub `GOOGLE_SERVICE_ACCOUNT_JSON` secret.
 - [ ] Add an Expo personal access token as the GitHub `EXPO_TOKEN` secret. Scope both secrets to the `production` GitHub environment and protect that environment with required reviewers.
+- [ ] In the EAS `production` environment, set `ADMOB_ANDROID_APP_ID` and `EXPO_PUBLIC_ADMOB_REWARDED_ANDROID_ID` to the production AdMob IDs. Production config resolution fails if the app ID is missing.
 
 ## Build and test readiness
 
