@@ -37,10 +37,13 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
       - run: npm ci
+      - name: Verify production AdMob configuration is available
+        run: |
+          eas env:exec production 'node -e "for (const name of [\"ADMOB_ANDROID_APP_ID\", \"ADMOB_REWARDED_ANDROID_ID\"]) { if (!process.env[name]) { console.error(name + \" is missing from the EAS production environment\"); process.exitCode = 1; } }"'
       - id: eas-build
         name: Start production Android build
         run: |
-          build_json="$(eas build --platform android --profile production --non-interactive --no-wait --json)"
+          build_json="$(eas env:exec production 'eas build --platform android --profile production --non-interactive --no-wait --json')"
           build_id="$(node -e 'const result = JSON.parse(process.argv[1]); console.log((Array.isArray(result) ? result[0] : result).id)' "$build_json")"
           echo "build_id=$build_id" >> "$GITHUB_OUTPUT"
 
