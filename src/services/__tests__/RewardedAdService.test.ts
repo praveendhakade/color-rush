@@ -1,3 +1,5 @@
+import { rewardedAdService } from '../RewardedAdService';
+
 jest.mock('react-native-google-mobile-ads', () => {
   const listeners = new Map<string, Set<(payload?: unknown) => void>>();
   let scenario: 'rewarded' | 'cancelled' | 'load-failed' = 'rewarded';
@@ -79,11 +81,6 @@ const setScenario = (
     __setScenario: (scenario: 'rewarded' | 'cancelled' | 'load-failed') => void;
   }
 ).__setScenario;
-const { Platform } = require('react-native') as typeof import('react-native');
-Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
-const { rewardedAdService } =
-  require('../RewardedAdService') as typeof import('../RewardedAdService');
-
 describe('RewardedAdService', () => {
   beforeEach(() => setScenario('rewarded'));
 
