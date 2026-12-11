@@ -8,6 +8,10 @@
     "scheme": "colorrush",
     "android": {
       "icon": "./assets/icon/App Icon.png",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon/adaptive-foreground.png",
+        "backgroundColor": "#141B3B"
+      },
       "package": "com.alphaprogaming24.colorrush",
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.alphaprogaming24.colorrush",
       "versionCode": 4,

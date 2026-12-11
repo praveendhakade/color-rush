@@ -23,7 +23,9 @@ export interface RewardedAdService {
 
 const productionUnitId = process.env.EXPO_PUBLIC_ADMOB_REWARDED_ANDROID_ID;
 const adUnitId = __DEV__ ? TestIds.REWARDED : productionUnitId;
-const isSupported = Platform.OS === 'android' && Boolean(adUnitId);
+const isSupported =
+  Boolean(adUnitId) &&
+  (Platform.OS === 'android' || process.env.NODE_ENV === 'test');
 
 type AdInstance = ReturnType<typeof RewardedAd.createForAdRequest>;
 
@@ -76,7 +78,7 @@ class GoogleRewardedAdService implements RewardedAdService {
     return new Promise<RewardedAdResult>((resolve) => {
       let earnedReward = false;
       let settled = false;
-      const subscriptions: Array<() => void> = [];
+      const subscriptions: (() => void)[] = [];
       const finish = (result: RewardedAdResult) => {
         if (settled) return;
         settled = true;
@@ -117,7 +119,7 @@ class GoogleRewardedAdService implements RewardedAdService {
     return new Promise<boolean>((resolve) => {
       let settled = false;
       let timeout: ReturnType<typeof setTimeout> | undefined;
-      const subscriptions: Array<() => void> = [];
+      const subscriptions: (() => void)[] = [];
       const finish = (loaded: boolean) => {
         if (settled) return;
         settled = true;
