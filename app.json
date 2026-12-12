@@ -15,7 +15,7 @@
       "package": "com.alphaprogaming24.colorrush",
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.alphaprogaming24.colorrush",
       "versionCode": 4,
-      "permissions": ["android.permission.VIBRATE"],
+      "permissions": ["android.permission.VIBRATE", "com.google.android.gms.permission.AD_ID"],
       "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
     "plugins": [

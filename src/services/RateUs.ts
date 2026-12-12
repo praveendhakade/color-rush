@@ -4,19 +4,14 @@ export const ANDROID_PACKAGE_ID = 'com.alphaprogaming24.colorrush';
 export const PLAY_STORE_MARKET_URL = `market://details?id=${ANDROID_PACKAGE_ID}`;
 export const PLAY_STORE_WEB_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE_ID}`;
 
-/** Try the Play Store app first, then its web listing. */
+/** Open the Play listing through its HTTPS URL, which Android can route to Play. */
 export const openPlayStoreListing = async (
   openURL = Linking.openURL,
   platform = Platform.OS,
 ): Promise<boolean> => {
-  if (platform === 'android') {
-    try {
-      await openURL(PLAY_STORE_MARKET_URL);
-      return true;
-    } catch {
-      // Fall back to the web listing when the Play Store handler is unavailable.
-    }
-  }
+  // Keep the platform argument for callers and tests; the HTTPS listing also
+  // works on Android devices that do not expose a market:// handler.
+  void platform;
   try {
     await openURL(PLAY_STORE_WEB_URL);
     return true;
