@@ -33,7 +33,6 @@ const AvatarChoice = ({
   const [scale] = useState(() => new Animated.Value(1));
   useEffect(() => {
     if (reducedMotion) {
-      scale.setValue(1);
       return;
     }
     Animated.spring(scale, {
