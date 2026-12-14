@@ -1,6 +1,12 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import App from '@/app/index';
 
+jest.mock('react-native-google-mobile-ads', () => ({
+  BannerAd: () => null,
+  BannerAdSize: { ANCHORED_ADAPTIVE_BANNER: 'ANCHORED_ADAPTIVE_BANNER' },
+  TestIds: { BANNER: 'test-banner' },
+}));
+
 jest.mock('expo-audio', () => ({
   createAudioPlayer: () => ({
     play: jest.fn(),

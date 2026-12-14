@@ -12,6 +12,12 @@ if (isProduction && !process.env.ADMOB_ANDROID_APP_ID) {
   );
 }
 
+if (isProduction && !process.env.ADMOB_BANNER_ANDROID_ID) {
+  throw new Error(
+    'Set ADMOB_BANNER_ANDROID_ID for production builds. Configure a real AdMob banner unit ID.',
+  );
+}
+
 module.exports = {
   ...expo,
   platforms: ['android', 'web'],

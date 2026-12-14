@@ -50,8 +50,8 @@ export const HomeScreen = ({
   const nextTarget = Math.max(100, (Math.floor(bestScore / 100) + 1) * 100);
   const challengeProgress = Math.min(1, bestScore / nextTarget);
   return (
-    <ArcadeBackground animatedShapes>
-      <ScrollView contentContainerStyle={styles.content}>
+    <ArcadeBackground animatedShapes showBanner>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <View style={styles.brandRow}>
           <View>
             <Text style={styles.eyebrow}>LOCAL ARCADE</Text>
@@ -189,6 +189,7 @@ export const HomeScreen = ({
 };
 
 const styles = StyleSheet.create({
+  scroll: { flex: 1 },
   content: {
     flexGrow: 1,
     justifyContent: 'space-between',

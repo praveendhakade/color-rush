@@ -10,13 +10,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/src/hooks/useReducedMotion';
+import { BannerAd } from '@/src/components/BannerAd';
 
 export const ArcadeBackground = ({
   children,
   animatedShapes = false,
+  showBanner = false,
 }: {
   children: ReactNode;
   animatedShapes?: boolean;
+  showBanner?: boolean;
 }) => (
   <SafeAreaView style={styles.page}>
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -31,7 +34,8 @@ export const ArcadeBackground = ({
         </>
       )}
     </View>
-    {children}
+    <View style={styles.screenContent}>{children}</View>
+    {showBanner && <BannerAd />}
   </SafeAreaView>
 );
 
@@ -104,6 +108,7 @@ const FloatingShape = ({
 
 const styles = StyleSheet.create({
   page: { backgroundColor: '#100D24', flex: 1, overflow: 'hidden' },
+  screenContent: { flex: 1, minHeight: 0 },
   glowPurple: {
     backgroundColor: '#7349D8',
     borderRadius: 180,

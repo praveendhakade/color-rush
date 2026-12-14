@@ -106,8 +106,8 @@ export const LeaderboardScreen = ({
         : `Only ${Math.max(0, (leader.bestRecord?.score ?? 0) - activeScore)} points to catch the leader!`;
 
   return (
-    <ArcadeBackground>
-      <ScrollView contentContainerStyle={styles.content}>
+    <ArcadeBackground showBanner>
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <Text style={styles.eyebrow}>THE LOCAL ARCADE</Text>
           <Text style={styles.title}>LEADERBOARD</Text>
@@ -313,6 +313,7 @@ const Stat = ({ value, label }: { value: string; label: string }) => (
 );
 
 const styles = StyleSheet.create({
+  scroll: { flex: 1 },
   content: { flexGrow: 1, gap: 16, padding: 20 },
   header: { alignItems: 'center', gap: 4, paddingTop: 6 },
   eyebrow: {

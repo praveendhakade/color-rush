@@ -28,8 +28,8 @@ export const SettingsScreen = ({
   onPrivacyOptions: () => void;
   onBack: () => void;
 }) => (
-  <ArcadeBackground>
-    <ScrollView contentContainerStyle={styles.content}>
+  <ArcadeBackground showBanner>
+    <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
       <View style={styles.heading}>
         <Text style={styles.eyebrow}>TUNE YOUR GAME</Text>
         <Text style={styles.title}>SETTINGS</Text>
@@ -142,6 +142,7 @@ const ToggleRow = ({
 );
 
 const styles = StyleSheet.create({
+  scroll: { flex: 1 },
   content: { flexGrow: 1, gap: 15, justifyContent: 'center', padding: 23 },
   heading: { alignItems: 'center', gap: 5, marginBottom: 5 },
   eyebrow: {
