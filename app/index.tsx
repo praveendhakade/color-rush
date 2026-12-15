@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, AppState } from 'react-native';
+import { Alert, Animated, AppState } from 'react-native';
 import { GameOverScreen } from '@/src/screens/GameOverScreen';
 import { GameplayScreen } from '@/src/screens/GameplayScreen';
 import { HomeScreen } from '@/src/screens/HomeScreen';
@@ -517,7 +517,17 @@ export default function Index() {
         onChooseDifficulty={chooseDifficulty}
         onToggleSound={toggleSound}
         onToggleHaptics={toggleHaptics}
-        onRateUs={() => void openPlayStoreListing()}
+        onRateUs={() => {
+          void openPlayStoreListing().then((opened) => {
+            if (opened.status === 'failed') {
+              Alert.alert(
+                'Google Play is unavailable',
+                opened.reason ||
+                  'Please try opening the Play Store listing again later.',
+              );
+            }
+          });
+        }}
         privacyOptionsRequired={privacyOptionsRequired}
         privacyOptionsError={privacyOptionsError}
         onPrivacyOptions={() => void showPrivacyOptions()}
