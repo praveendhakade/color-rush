@@ -22,6 +22,7 @@ jest.mock('@/src/hooks/useReducedMotion', () => ({
 jest.mock('@/src/services/RewardedAdService', () => ({
   rewardedAdService: {
     isAvailable: jest.fn().mockResolvedValue(true),
+    initializeAds: jest.fn().mockResolvedValue(true),
     prepare: jest.fn().mockResolvedValue(true),
     isPrivacyOptionsRequired: jest.fn().mockReturnValue(false),
     showPrivacyOptions: jest.fn().mockResolvedValue(undefined),

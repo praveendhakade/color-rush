@@ -6,6 +6,7 @@ import {
 } from 'react-native-google-mobile-ads';
 import { bannerAdUnitId } from '@/src/services/AdMobConfig';
 import { adEntitlementService } from '@/src/services/AdEntitlementService';
+import { rewardedAdService } from '@/src/services/RewardedAdService';
 
 /** A single, bottom-anchored adaptive banner for non-gameplay screens. */
 export const BannerAd = () => {
@@ -16,7 +17,24 @@ export const BannerAd = () => {
   const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>(
     'loading',
   );
+  const [adsReady, setAdsReady] = useState(false);
   const [height, setHeight] = useState(50);
+
+  useEffect(() => {
+    if (removeAdsOwned) return;
+    let mounted = true;
+    void rewardedAdService.initializeAds().then((ready) => {
+      if (!mounted) return;
+      if (ready) {
+        setAdsReady(true);
+        setStatus('loading');
+      }
+      else setStatus('failed');
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [removeAdsOwned]);
 
   useEffect(
     () => adEntitlementService.subscribe((owned) => setRemoveAdsOwned(owned)),
@@ -35,7 +53,7 @@ export const BannerAd = () => {
         { height: status === 'failed' ? 0 : height },
       ]}
     >
-      {status !== 'failed' && (
+      {status !== 'failed' && adsReady && (
         <GoogleBannerAd
           unitId={bannerAdUnitId}
           size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
@@ -44,7 +62,10 @@ export const BannerAd = () => {
             setHeight(adHeight);
             setStatus('loaded');
           }}
-          onAdFailedToLoad={() => setStatus('failed')}
+          onAdFailedToLoad={(error) => {
+            if (__DEV__) console.warn('Banner ad request failed', error);
+            setStatus('failed');
+          }}
         />
       )}
     </View>

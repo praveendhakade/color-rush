@@ -18,9 +18,22 @@ if (isProduction && !process.env.ADMOB_BANNER_ANDROID_ID) {
   );
 }
 
+if (isProduction && !process.env.ADMOB_REWARDED_ANDROID_ID) {
+  throw new Error(
+    'Set ADMOB_REWARDED_ANDROID_ID for production builds. Configure a real AdMob rewarded unit ID.',
+  );
+}
+
 module.exports = {
   ...expo,
   platforms: ['android', 'web'],
+  extra: {
+    ...expo.extra,
+    admob: {
+      androidBannerUnitId: process.env.ADMOB_BANNER_ANDROID_ID || null,
+      androidRewardedUnitId: process.env.ADMOB_REWARDED_ANDROID_ID || null,
+    },
+  },
   plugins: [
     ...expo.plugins,
     [

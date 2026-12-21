@@ -8,6 +8,7 @@ import {
   RewardedAdEventType,
   TestIds,
 } from 'react-native-google-mobile-ads';
+import { productionRewardedAdUnitId } from '@/src/services/AdMobConfig';
 
 export type RewardedAdResult =
   | { status: 'rewarded'; transactionId: string }
@@ -15,14 +16,14 @@ export type RewardedAdResult =
 
 export interface RewardedAdService {
   isAvailable(): Promise<boolean>;
+  initializeAds(): Promise<boolean>;
   prepare(): Promise<boolean>;
   showRewardedAd(): Promise<RewardedAdResult>;
   isPrivacyOptionsRequired(): boolean;
   showPrivacyOptions(): Promise<void>;
 }
 
-const productionUnitId = process.env.ADMOB_REWARDED_ANDROID_ID;
-const adUnitId = __DEV__ ? TestIds.REWARDED : productionUnitId;
+const adUnitId = __DEV__ ? TestIds.REWARDED : productionRewardedAdUnitId;
 const isSupported =
   Boolean(adUnitId) &&
   (Platform.OS === 'android' || process.env.NODE_ENV === 'test');
@@ -41,6 +42,11 @@ class GoogleRewardedAdService implements RewardedAdService {
     return isSupported;
   }
 
+  async initializeAds(): Promise<boolean> {
+    if (!isSupported) return false;
+    return this.initialize();
+  }
+
   isPrivacyOptionsRequired(): boolean {
     return this.privacyOptionsRequired;
   }
@@ -56,7 +62,11 @@ class GoogleRewardedAdService implements RewardedAdService {
   }
 
   async prepare(): Promise<boolean> {
-    if (!isSupported) return false;
+    if (!isSupported) {
+      if (__DEV__)
+        console.warn('Rewarded ads are unavailable on this platform or build.');
+      return false;
+    }
     if (this.ad?.loaded) return true;
     if (this.loadPromise) return this.loadPromise;
 
@@ -134,9 +144,15 @@ class GoogleRewardedAdService implements RewardedAdService {
 
       subscriptions.push(
         ad.addAdEventListener(RewardedAdEventType.LOADED, () => finish(true)),
-        ad.addAdEventListener(AdEventType.ERROR, () => finish(false)),
+        ad.addAdEventListener(AdEventType.ERROR, (error) => {
+          if (__DEV__) console.warn('Rewarded ad request failed', error);
+          finish(false);
+        }),
       );
-      timeout = setTimeout(() => finish(false), 20000);
+      timeout = setTimeout(() => {
+        if (__DEV__) console.warn('Rewarded ad request timed out.');
+        finish(false);
+      }, 20000);
       ad.load();
     });
   }
@@ -153,12 +169,15 @@ class GoogleRewardedAdService implements RewardedAdService {
         this.privacyOptionsRequired =
           updatedConsent.privacyOptionsRequirementStatus ===
           AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
-        if (!consentInfo.canRequestAds && !updatedConsent.canRequestAds)
+        if (!consentInfo.canRequestAds && !updatedConsent.canRequestAds) {
+          if (__DEV__) console.warn('Ad requests blocked by UMP consent state.');
           return false;
+        }
         await MobileAds().initialize();
         this.initialized = true;
         return true;
-      } catch {
+      } catch (error) {
+        if (__DEV__) console.error('Ad SDK initialization failed', error);
         return false;
       }
     })();
