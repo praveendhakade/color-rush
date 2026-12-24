@@ -64,7 +64,7 @@ export const GameplayScreen = ({
   const roundDuration = new DifficultyManager(
     undefined,
     difficultyMode,
-  ).forLevel(state.level).responseTimeMs;
+  ).forLevel(state.timerDifficultyLevel).responseTimeMs;
   const tileSize =
     gridSize.width > 0 && gridSize.height > 0
       ? Math.floor(
@@ -112,7 +112,7 @@ export const GameplayScreen = ({
           >
             {'\u23f8'}
           </Text>
-          <Text style={styles.level}>LEVEL {state.level}</Text>
+          <Text style={styles.level}>LEVEL {state.runLevel}</Text>
         </View>
         <View style={styles.scoreRow}>
           {state.combo > 0 ? (

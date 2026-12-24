@@ -22,6 +22,8 @@ export const HomeScreen = ({
   bestScore,
   onSettings,
   onPlay,
+  onResume,
+  resumeSummary,
   activeProfile,
   onProfiles,
   onLeaderboard,
@@ -29,6 +31,8 @@ export const HomeScreen = ({
   bestScore: number;
   onSettings: () => void;
   onPlay: () => void;
+  onResume?: () => void;
+  resumeSummary?: string | null;
   activeProfile: PlayerProfile;
   onProfiles: () => void;
   onLeaderboard: () => void;
@@ -135,7 +139,23 @@ export const HomeScreen = ({
           </Text>
         </View>
 
-        <PrimaryButton label="PLAY NOW" testID="play-button" onPress={onPlay} />
+        <View style={styles.gameActions}>
+          <PrimaryButton
+            label="PLAY NOW"
+            testID="play-button"
+            onPress={onPlay}
+          />
+          {onResume && resumeSummary && (
+            <>
+              <Text style={styles.resumeSummary}>{resumeSummary}</Text>
+              <PrimaryButton
+                label="RESUME"
+                testID="resume-button"
+                onPress={onResume}
+              />
+            </>
+          )}
+        </View>
         <View style={styles.shortcuts}>
           <Pressable
             accessibilityRole="button"
@@ -283,6 +303,8 @@ const styles = StyleSheet.create({
   progressFill: { backgroundColor: '#FDE047', borderRadius: 5, height: '100%' },
   challengeHint: { color: '#AAA4C5', fontSize: 11 },
   shortcuts: { flexDirection: 'row', gap: 11 },
+  gameActions: { gap: 8 },
+  resumeSummary: { color: '#AAA4C5', fontSize: 11, textAlign: 'center' },
   shortcut: {
     alignItems: 'flex-start',
     borderRadius: 18,

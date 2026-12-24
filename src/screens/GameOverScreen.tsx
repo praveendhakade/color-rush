@@ -105,7 +105,7 @@ export const GameOverScreen = ({
               <Text style={styles.statLabel}>PERSONAL BEST</Text>
             </View>
             <View style={styles.stat}>
-              <Text style={styles.statValue}>{state.level}</Text>
+              <Text style={styles.statValue}>{state.runLevel}</Text>
               <Text style={styles.statLabel}>LEVEL</Text>
             </View>
             <View style={styles.stat}>

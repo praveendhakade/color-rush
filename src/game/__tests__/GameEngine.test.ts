@@ -14,9 +14,31 @@ describe('GameEngine', () => {
   it('starts with a valid target round', () => {
     const state = createEngine().startGame();
     expect(state.status).toBe('playing');
+    expect(state).toMatchObject({ runLevel: 1, timerDifficultyLevel: 1 });
     expect(state.tiles.some((tile) => tile.color === state.targetColor)).toBe(
       true,
     );
+  });
+
+  it('restores the exact saved round without generating new tiles', () => {
+    const original = createEngine();
+    const saved = {
+      ...original.startGame(),
+      score: 420,
+      runLevel: 2,
+      timerDifficultyLevel: 2,
+      timerDifficultyScore: 420,
+      timeRemaining: 3210,
+    };
+    const restored = createEngine().restoreGame(saved);
+    expect(restored).toEqual(saved);
+    const correct = restored.tiles.find(
+      (tile) => tile.color === restored.targetColor,
+    )!;
+    expect(createEngine().restoreGame(saved).tiles).toEqual(saved.tiles);
+    expect(
+      original.getState().tiles.some((tile) => tile.id === correct.id),
+    ).toBe(true);
   });
 
   it('increments score and combo for a correct tap', () => {
@@ -86,7 +108,7 @@ describe('GameEngine', () => {
     const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
     state = engine.handleTap(right.id, state.timeRemaining).state;
     const score = state.score;
-    const level = state.level;
+    const runLevel = state.runLevel;
     const gamesPlayed = state.gamesPlayed;
     engine.handleWrongAnswer();
     engine.resumeGame();
@@ -99,7 +121,7 @@ describe('GameEngine', () => {
       lives: 1,
       revivesUsed: 1,
       score,
-      level,
+      runLevel,
       gamesPlayed,
     });
     expect(engine.grantRevive()).toMatchObject({ lives: 1, revivesUsed: 1 });
@@ -117,16 +139,77 @@ describe('GameEngine', () => {
     expect(engine.startGame()).toMatchObject({ lives: 3, revivesUsed: 0 });
   });
 
-  it('preserves score and level on a lost life and returns a final score', () => {
+  it('preserves run level and resets timer difficulty on a lost life', () => {
     const engine = createEngine();
     let state = engine.startGame();
-    const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
-    state = engine.handleTap(right.id, state.timeRemaining).state;
-    const { score, level } = state;
+    for (let answer = 0; answer < 5; answer += 1) {
+      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      state = engine.handleTap(right.id, state.timeRemaining).state;
+    }
+    const { score, runLevel } = state;
+    expect(state.timerDifficultyLevel).toBeGreaterThan(1);
     state = engine.handleWrongAnswer().state;
-    expect(state).toMatchObject({ score, level, lives: 2, combo: 0 });
+    expect(state).toMatchObject({
+      score,
+      runLevel,
+      timerDifficultyLevel: 1,
+      timerDifficultyScore: 0,
+      timeRemaining: 1500,
+      lives: 2,
+      combo: 0,
+    });
     engine.endGame();
     expect(engine.getResult()).toMatchObject({ score, bestScore: score });
+  });
+
+  it('continues run progression independently after multiple life losses', () => {
+    const engine = createEngine();
+    let state = engine.startGame();
+    for (let answer = 0; answer < 7; answer += 1) {
+      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      state = engine.handleTap(right.id, state.timeRemaining).state;
+    }
+    const firstRunLevel = state.runLevel;
+    expect(firstRunLevel).toBeGreaterThan(1);
+
+    state = engine.handleWrongAnswer().state;
+    expect(state).toMatchObject({ runLevel: firstRunLevel, timerDifficultyLevel: 1 });
+    state = engine.resumeGame();
+    for (let answer = 0; answer < 6; answer += 1) {
+      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      state = engine.handleTap(right.id, state.timeRemaining).state;
+    }
+    const secondRunLevel = state.runLevel;
+    expect(secondRunLevel).toBeGreaterThan(firstRunLevel);
+    expect(state.timerDifficultyLevel).toBeGreaterThan(1);
+
+    state = engine.handleWrongAnswer().state;
+    expect(state).toMatchObject({ runLevel: secondRunLevel, timerDifficultyLevel: 1 });
+  });
+
+  it('resets timer difficulty after a rewarded continue while preserving run level and score', () => {
+    const engine = createEngine();
+    let state = engine.startGame();
+    for (let answer = 0; answer < 7; answer += 1) {
+      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      state = engine.handleTap(right.id, state.timeRemaining).state;
+    }
+    const { runLevel, score } = state;
+    engine.handleWrongAnswer();
+    engine.resumeGame();
+    engine.handleWrongAnswer();
+    engine.resumeGame();
+    state = engine.handleWrongAnswer().state;
+    expect(state.status).toBe('reviveOffer');
+    state = engine.grantRevive();
+    expect(state).toMatchObject({
+      runLevel,
+      timerDifficultyLevel: 1,
+      timerDifficultyScore: 0,
+      timeRemaining: 1500,
+      score,
+      lives: 1,
+    });
   });
 
   it('updates the high score when a game ends', () => {
@@ -160,10 +243,40 @@ describe('GameEngine', () => {
       )!;
       state = engine.handleTap(correctTile.id, state.timeRemaining).state;
     }
-    expect(state.level).toBeGreaterThan(1);
+    expect(state.runLevel).toBeGreaterThan(1);
+    expect(state.timerDifficultyLevel).toBeGreaterThan(1);
     expect(state.tiles).toHaveLength(6);
     expect(state.tiles.some((tile) => tile.color === state.targetColor)).toBe(
       true,
     );
+  });
+
+  it('uses timer difficulty level to set round duration', () => {
+    const engine = createEngine();
+    let state = engine.startGame();
+    for (let answer = 0; answer < 5; answer += 1) {
+      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      state = engine.handleTap(right.id, state.timeRemaining).state;
+    }
+    expect(state.timerDifficultyLevel).toBe(3);
+    expect(state.timeRemaining).toBe(1200);
+  });
+
+  it('resets both progression values only when a new game starts', () => {
+    const engine = createEngine();
+    let state = engine.startGame();
+    for (let answer = 0; answer < 7; answer += 1) {
+      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      state = engine.handleTap(right.id, state.timeRemaining).state;
+    }
+    expect(state.runLevel).toBeGreaterThan(1);
+    state = engine.startGame();
+    expect(state).toMatchObject({
+      score: 0,
+      runLevel: 1,
+      timerDifficultyLevel: 1,
+      timerDifficultyScore: 0,
+      lives: 3,
+    });
   });
 });

@@ -35,7 +35,9 @@ export interface GameState {
   score: number;
   bestScore: number;
   combo: number;
-  level: number;
+  runLevel: number;
+  timerDifficultyLevel: number;
+  timerDifficultyScore: number;
   targetColor: ColorId | null;
   tiles: Tile[];
   timeRemaining: number;

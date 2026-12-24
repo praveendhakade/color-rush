@@ -1,8 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { DifficultyMode } from '../game/types';
+import { COLOR_IDS, type DifficultyMode, type GameState } from '../game/types';
 
 const STORAGE_KEY = '@color-rush/profiles-v2';
 const LEGACY_STORAGE_KEY = '@color-rush/preferences-v1';
+const SESSION_STORAGE_KEY = '@color-rush/unfinished-session-v2';
+const LEGACY_SESSION_STORAGE_KEY = '@color-rush/unfinished-session-v1';
+export const SAVED_SESSION_VERSION = 2;
 export const MAX_PLAYER_NAME_LENGTH = 20;
 
 export interface PlayerStatistics {
@@ -47,6 +50,135 @@ export interface StoredGameData {
   activeProfileId: string | null;
   scoreRecords: ScoreRecord[];
 }
+
+export interface SavedGameSession {
+  version: typeof SAVED_SESSION_VERSION;
+  sessionId: string;
+  playerId: string;
+  difficultyMode: DifficultyMode;
+  state: GameState;
+  correct: number;
+  wrong: number;
+}
+
+const validSession = (value: unknown): value is SavedGameSession => {
+  if (!value || typeof value !== 'object') return false;
+  const session = value as Partial<SavedGameSession>;
+  const state = session.state;
+  return (
+    session.version === SAVED_SESSION_VERSION &&
+    typeof session.sessionId === 'string' &&
+    typeof session.playerId === 'string' &&
+    validMode(session.difficultyMode) &&
+    typeof session.correct === 'number' &&
+    typeof session.wrong === 'number' &&
+    !!state &&
+    typeof state === 'object' &&
+    ['playing', 'paused', 'reviveOffer'].includes(state.status) &&
+    Number.isFinite(state.score) &&
+    Number.isFinite(state.runLevel) &&
+    Number.isFinite(state.timerDifficultyLevel) &&
+    Number.isFinite(state.timerDifficultyScore) &&
+    Number.isFinite(state.timeRemaining) &&
+    Number.isFinite(state.lives) &&
+    Number.isFinite(state.combo) &&
+    Number.isFinite(state.highestCombo) &&
+    (state.targetColor === null || COLOR_IDS.includes(state.targetColor)) &&
+    Array.isArray(state.tiles) &&
+    state.tiles.length > 0 &&
+    state.tiles.every(
+      (tile) =>
+        !!tile && typeof tile.id === 'string' && COLOR_IDS.includes(tile.color),
+    )
+  );
+};
+
+const migrateLegacySession = (value: unknown): SavedGameSession | null => {
+  if (!value || typeof value !== 'object') return null;
+  const legacy = value as Record<string, unknown>;
+  const legacyState = legacy.state;
+  if (
+    legacy.version !== 1 ||
+    typeof legacyState !== 'object' ||
+    legacyState === null
+  )
+    return null;
+
+  const state = legacyState as Record<string, unknown>;
+  const score = asCount(state.score);
+  const oldLevel = Math.max(1, asCount(state.level, 1));
+  const scoreBasedRunLevel = Math.floor(score / 500) + 1;
+  const restoredState = { ...state };
+  delete restoredState.level;
+  const migrated = {
+    ...legacy,
+    version: SAVED_SESSION_VERSION,
+    state: {
+      ...restoredState,
+      runLevel: Math.max(oldLevel, scoreBasedRunLevel),
+      timerDifficultyLevel: oldLevel,
+      timerDifficultyScore: oldLevel >= scoreBasedRunLevel ? score : 0,
+    },
+  };
+  return validSession(migrated) ? (migrated as SavedGameSession) : null;
+};
+
+export const gameSessionStorage = {
+  async load(): Promise<SavedGameSession | null> {
+    try {
+      const serialized = await AsyncStorage.getItem(SESSION_STORAGE_KEY);
+      if (serialized) {
+        try {
+          const value: unknown = JSON.parse(serialized);
+          if (validSession(value)) return value;
+        } catch {
+          /* Try to restore a valid v1 session below. */
+        }
+        try {
+          await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
+        } catch {
+          /* The valid legacy session can still be migrated. */
+        }
+      }
+      const legacySerialized = await AsyncStorage.getItem(
+        LEGACY_SESSION_STORAGE_KEY,
+      );
+      if (!legacySerialized) return null;
+      const migrated = migrateLegacySession(JSON.parse(legacySerialized));
+      if (!migrated) {
+        await AsyncStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
+        return null;
+      }
+      try {
+        await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(migrated));
+        await AsyncStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
+      } catch {
+        /* Keep the valid legacy record for another migration attempt. */
+      }
+      return migrated;
+    } catch {
+      return null;
+    }
+  },
+  async save(session: SavedGameSession): Promise<boolean> {
+    try {
+      await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  async clear(): Promise<void> {
+    try {
+      await Promise.allSettled([
+        AsyncStorage.removeItem(SESSION_STORAGE_KEY),
+        AsyncStorage.removeItem(LEGACY_SESSION_STORAGE_KEY),
+      ]);
+    } catch {
+      /* Storage is best effort. */
+    }
+  },
+};
 
 type LegacyGameData = Partial<
   Pick<

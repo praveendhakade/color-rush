@@ -18,7 +18,6 @@ export interface TapResult {
 export class GameEngine {
   private state: GameState;
   private roundAnswered = false;
-  private scoreAtDifficultyReset = 0;
   private difficulty: DifficultyManager;
   private mode: DifficultyMode = 'medium';
 
@@ -42,7 +41,12 @@ export class GameEngine {
   setDifficultyMode(mode: DifficultyMode): GameState {
     this.mode = mode;
     this.difficulty = new DifficultyManager(undefined, mode);
-    this.state = { ...this.state, level: GAME_CONFIG.initialLevel };
+    this.state = {
+      ...this.state,
+      runLevel: GAME_CONFIG.initialLevel,
+      timerDifficultyLevel: GAME_CONFIG.initialLevel,
+      timerDifficultyScore: 0,
+    };
     return this.getState();
   }
 
@@ -60,13 +64,18 @@ export class GameEngine {
   }
 
   startGame(): GameState {
-    this.scoreAtDifficultyReset = 0;
     this.state = {
       ...this.createIdleState(this.state.bestScore),
       status: 'playing',
       gamesPlayed: this.state.gamesPlayed + 1,
     };
     return this.advanceRound();
+  }
+
+  restoreGame(state: GameState): GameState {
+    this.state = { ...state, tiles: [...state.tiles] };
+    this.roundAnswered = false;
+    return this.getState();
   }
 
   handleTap(
@@ -93,6 +102,7 @@ export class GameEngine {
     this.state = {
       ...this.state,
       score: this.state.score + points,
+      timerDifficultyScore: this.state.timerDifficultyScore + points,
       combo: nextCombo,
       highestCombo: Math.max(this.state.highestCombo, nextCombo),
     };
@@ -118,9 +128,12 @@ export class GameEngine {
           : 'playing',
     };
     if (lives > 0) {
-      this.scoreAtDifficultyReset = this.state.score;
-      this.state = { ...this.state, level: GAME_CONFIG.initialLevel };
-      this.generateRound(this.difficulty.forLevel(GAME_CONFIG.initialLevel));
+      this.state = {
+        ...this.state,
+        timerDifficultyLevel: GAME_CONFIG.initialLevel,
+        timerDifficultyScore: 0,
+      };
+      this.generateRound();
       this.state = { ...this.state, status: 'paused', lifeLostPause: true };
       return { state: this.getState(), correct: false };
     }
@@ -140,8 +153,18 @@ export class GameEngine {
       lifeLostPause: false,
       lives: LIVES_CONFIG.reviveLives,
       revivesUsed: this.state.revivesUsed + 1,
+      timerDifficultyLevel: GAME_CONFIG.initialLevel,
+      timerDifficultyScore: 0,
     };
-    return this.generateRoundAtCurrentLevel();
+    return this.generateRound();
+  }
+
+  grantBonusLife(): GameState {
+    if (this.state.status !== 'paused' || this.state.lifeLostPause) {
+      return this.getState();
+    }
+    this.state = { ...this.state, lives: this.state.lives + 1 };
+    return this.getState();
   }
 
   getResult(): GameResult {
@@ -161,7 +184,9 @@ export class GameEngine {
     return this.scores.calculate({
       combo,
       timeRemaining,
-      responseTimeMs: this.difficulty.forLevel(this.state.level).responseTimeMs,
+      responseTimeMs: this.difficulty.forLevel(
+        this.state.timerDifficultyLevel,
+      ).responseTimeMs,
     });
   }
 
@@ -201,12 +226,12 @@ export class GameEngine {
   }
 
   increaseDifficulty(): Difficulty {
-    const level = this.difficulty.levelForScore(
-      this.state.score - this.scoreAtDifficultyReset,
+    const runLevel = this.difficulty.levelForScore(this.state.score);
+    const timerDifficultyLevel = this.difficulty.levelForScore(
+      this.state.timerDifficultyScore,
     );
-    const nextDifficulty = this.difficulty.forLevel(level);
-    this.state = { ...this.state, level };
-    return nextDifficulty;
+    this.state = { ...this.state, runLevel, timerDifficultyLevel };
+    return this.difficulty.forLevel(timerDifficultyLevel);
   }
 
   generateRound(difficulty = this.increaseDifficulty()): GameState {
@@ -225,10 +250,6 @@ export class GameEngine {
     return this.getState();
   }
 
-  private generateRoundAtCurrentLevel(): GameState {
-    return this.generateRound(this.difficulty.forLevel(this.state.level));
-  }
-
   advanceRound(): GameState {
     return this.generateRound();
   }
@@ -239,7 +260,9 @@ export class GameEngine {
       score: 0,
       bestScore,
       combo: 0,
-      level: GAME_CONFIG.initialLevel,
+      runLevel: GAME_CONFIG.initialLevel,
+      timerDifficultyLevel: GAME_CONFIG.initialLevel,
+      timerDifficultyScore: 0,
       targetColor: null,
       tiles: [],
       timeRemaining: 0,
