@@ -1,10 +1,8 @@
 import { Platform } from 'react-native';
 import {
-  AdEventType,
-  RewardedAdEventType,
-  RewardedInterstitialAd,
-  TestIds,
-} from 'react-native-google-mobile-ads';
+  GoogleMobileAds,
+  isGoogleMobileAdsAvailable,
+} from '@/src/services/GoogleMobileAds';
 import { productionRewardedInterstitialAdUnitId } from '@/src/services/AdMobConfig';
 import { rewardedAdService } from '@/src/services/RewardedAdService';
 
@@ -13,13 +11,18 @@ export type RewardedInterstitialResult =
   | { status: 'cancelled' | 'failed' | 'unavailable' };
 
 const adUnitId = __DEV__
-  ? TestIds.REWARDED_INTERSTITIAL
+  ? 'ca-app-pub-3940256099942544/5354046379'
   : productionRewardedInterstitialAdUnitId;
 const isSupported =
+  isGoogleMobileAdsAvailable &&
   Boolean(adUnitId) &&
   (Platform.OS === 'android' || process.env.NODE_ENV === 'test');
 
-type AdInstance = ReturnType<typeof RewardedInterstitialAd.createForAdRequest>;
+type AdInstance = ReturnType<
+  NonNullable<
+    typeof GoogleMobileAds
+  >['RewardedInterstitialAd']['createForAdRequest']
+>;
 
 class GoogleRewardedInterstitialService {
   private ad: AdInstance | null = null;
@@ -27,7 +30,7 @@ class GoogleRewardedInterstitialService {
   private transactionSequence = 0;
 
   async prepare(): Promise<boolean> {
-    if (!isSupported || !adUnitId) return false;
+    if (!isSupported || !adUnitId || !GoogleMobileAds) return false;
     if (this.ad?.loaded) return true;
     if (this.loadPromise) return this.loadPromise;
 
@@ -40,8 +43,7 @@ class GoogleRewardedInterstitialService {
   }
 
   async showAd(): Promise<RewardedInterstitialResult> {
-    if (!(await this.prepare()) || !this.ad)
-      return { status: 'unavailable' };
+    if (!(await this.prepare()) || !this.ad) return { status: 'unavailable' };
 
     const ad = this.ad;
     this.ad = null;
@@ -59,10 +61,13 @@ class GoogleRewardedInterstitialService {
       };
 
       subscriptions.push(
-        ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
-          earnedReward = true;
-        }),
-        ad.addAdEventListener(AdEventType.CLOSED, () =>
+        ad.addAdEventListener(
+          GoogleMobileAds!.RewardedAdEventType.EARNED_REWARD,
+          () => {
+            earnedReward = true;
+          },
+        ),
+        ad.addAdEventListener(GoogleMobileAds!.AdEventType.CLOSED, () =>
           finish(
             earnedReward
               ? {
@@ -72,7 +77,7 @@ class GoogleRewardedInterstitialService {
               : { status: 'cancelled' },
           ),
         ),
-        ad.addAdEventListener(AdEventType.ERROR, () =>
+        ad.addAdEventListener(GoogleMobileAds!.AdEventType.ERROR, () =>
           finish({ status: 'failed' }),
         ),
       );
@@ -82,10 +87,18 @@ class GoogleRewardedInterstitialService {
   }
 
   private async loadAd(): Promise<boolean> {
-    if (!isSupported || !adUnitId || !(await rewardedAdService.initializeAds()))
+    if (
+      !isSupported ||
+      !adUnitId ||
+      !GoogleMobileAds ||
+      !(await rewardedAdService.initializeAds())
+    )
       return false;
 
-    const ad = RewardedInterstitialAd.createForAdRequest(adUnitId);
+    const googleMobileAds = GoogleMobileAds;
+    if (!googleMobileAds) return false;
+    const ad =
+      googleMobileAds.RewardedInterstitialAd.createForAdRequest(adUnitId);
     this.ad = ad;
     return new Promise<boolean>((resolve) => {
       let settled = false;
@@ -104,8 +117,12 @@ class GoogleRewardedInterstitialService {
       };
 
       subscriptions.push(
-        ad.addAdEventListener(RewardedAdEventType.LOADED, () => finish(true)),
-        ad.addAdEventListener(AdEventType.ERROR, () => finish(false)),
+        ad.addAdEventListener(googleMobileAds.RewardedAdEventType.LOADED, () =>
+          finish(true),
+        ),
+        ad.addAdEventListener(googleMobileAds.AdEventType.ERROR, () =>
+          finish(false),
+        ),
       );
       timeout = setTimeout(() => finish(false), 20000);
       ad.load();

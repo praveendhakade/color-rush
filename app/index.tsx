@@ -1,11 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, AppState } from 'react-native';
+import type { ArcadeDialogConfig } from '@/src/components/ArcadeDialog';
 import { GameOverScreen } from '@/src/screens/GameOverScreen';
 import { GameplayScreen } from '@/src/screens/GameplayScreen';
 import { HomeScreen } from '@/src/screens/HomeScreen';
 import { SettingsScreen } from '@/src/screens/SettingsScreen';
 import { ProfilesScreen } from '@/src/screens/ProfilesScreen';
 import { LeaderboardScreen } from '@/src/screens/LeaderboardScreen';
+import { AchievementScreen } from '@/src/screens/AchievementScreen';
+import { DifficultyManager } from '@/src/game/DifficultyManager';
+import { ACHIEVEMENTS, COSMETICS } from '@/src/game/AchievementDefinitions';
+import {
+  achievementStorage,
+  emptyAchievementRecord,
+  evaluateAchievements,
+  localDateKey,
+  newAchievementRun,
+  recordCorrectRound,
+  recordLifeLoss,
+  recordRewardedContinue,
+  recordWrongTap,
+  type AchievementRecord,
+  type AchievementRun,
+} from '@/src/services/AchievementService';
 import { GameEngine } from '@/src/game/GameEngine';
 import {
   crossedRewardedInterstitialLevel,
@@ -34,14 +51,43 @@ import {
 } from '@/src/services/Persistence';
 
 type Screen =
-  'home' | 'settings' | 'game' | 'gameOver' | 'profiles' | 'leaderboard';
+  | 'home'
+  | 'settings'
+  | 'game'
+  | 'gameOver'
+  | 'profiles'
+  | 'leaderboard'
+  | 'achievements';
 
 export default function Index() {
   const [engine] = useState(() => new GameEngine());
   const [screen, setScreen] = useState<Screen>('home');
+  const [appDialog, setAppDialog] = useState<ArcadeDialogConfig | null>(null);
   const [state, setState] = useState<GameState>(() => engine.getState());
   const [gameResult, setGameResult] = useState<GameResult | null>(null);
   const [stored, setStored] = useState<StoredGameData>(DEFAULT_STORED_DATA);
+  const [achievementRecord, setAchievementRecord] = useState<AchievementRecord>(
+    emptyAchievementRecord(''),
+  );
+  const achievementRecordRef = useRef(achievementRecord);
+  const [achievementRun, setAchievementRun] =
+    useState<AchievementRun>(newAchievementRun());
+  const [unlockedAvatarsByPlayer, setUnlockedAvatarsByPlayer] = useState<
+    Record<string, string[]>
+  >({});
+  const achievementRunRef = useRef(achievementRun);
+  const [achievementNotice, setAchievementNotice] = useState<
+    (typeof ACHIEVEMENTS)[number] | null
+  >(null);
+  const noticeQueue = useRef<(typeof ACHIEVEMENTS)[number][]>([]);
+  const [runUnlocks, setRunUnlocks] = useState<(typeof ACHIEVEMENTS)[number][]>(
+    [],
+  );
+  const [runCosmetics, setRunCosmetics] = useState<
+    (typeof COSMETICS)[number][]
+  >([]);
+  const runUnlocksRef = useRef<(typeof ACHIEVEMENTS)[number][]>([]);
+  const runCosmeticsRef = useRef<(typeof COSMETICS)[number][]>([]);
   const [loaded, setLoaded] = useState(false);
   const [savedSession, setSavedSession] = useState<SavedGameSession | null>(
     null,
@@ -63,6 +109,7 @@ export default function Index() {
   const level15AdPending = useRef(false);
   const mounted = useRef(true);
   const [reviveBusy, setReviveBusy] = useState(false);
+  const [continueCountdown, setContinueCountdown] = useState<number | null>(null);
   const [reviveMessage, setReviveMessage] = useState<string | null>(null);
   const [privacyOptionsRequired, setPrivacyOptionsRequired] = useState(false);
   const [privacyOptionsError, setPrivacyOptionsError] = useState<string | null>(
@@ -129,6 +176,90 @@ export default function Index() {
       },
     );
   }, [engine]);
+
+  const publishAchievementData = useCallback(
+    (record: AchievementRecord, run: AchievementRun) => {
+      achievementRecordRef.current = record;
+      achievementRunRef.current = run;
+      setAchievementRecord(record);
+      setAchievementRun(run);
+      return achievementStorage.save(record);
+    },
+    [],
+  );
+  const processAchievement = useCallback(
+    (
+      mutate: (
+        record: AchievementRecord,
+        run: AchievementRun,
+      ) => { record: AchievementRecord; run: AchievementRun },
+    ) => {
+      const changed = mutate(
+        achievementRecordRef.current,
+        achievementRunRef.current,
+      );
+      const batch = evaluateAchievements(changed.record, changed.run);
+      const saved = publishAchievementData(batch.record, changed.run);
+      if (batch.achievements.length) {
+        runUnlocksRef.current = [
+          ...runUnlocksRef.current,
+          ...batch.achievements,
+        ];
+        setRunUnlocks(runUnlocksRef.current);
+        void saved.then((ok) => {
+          if (!ok) return;
+          noticeQueue.current.push(...batch.achievements);
+          setAchievementNotice(
+            (current) => current ?? noticeQueue.current.shift() ?? null,
+          );
+        });
+      }
+      if (batch.cosmetics.length) {
+        runCosmeticsRef.current = [
+          ...runCosmeticsRef.current,
+          ...batch.cosmetics,
+        ];
+        setRunCosmetics(runCosmeticsRef.current);
+      }
+    },
+    [publishAchievementData],
+  );
+  useEffect(() => {
+    if (!achievementNotice) return;
+    const timer = setTimeout(
+      () => setAchievementNotice(noticeQueue.current.shift() ?? null),
+      2600,
+    );
+    return () => clearTimeout(timer);
+  }, [achievementNotice]);
+
+  useEffect(() => {
+    const id = stored.activeProfileId;
+    if (!id) return;
+    void achievementStorage.load(id).then((record) => {
+      if (screen !== 'game' || sessionPlayerId.current === id) {
+        achievementRecordRef.current = record;
+        setAchievementRecord(record);
+      }
+    });
+  }, [screen, stored.activeProfileId]);
+  useEffect(() => {
+    let alive = true;
+    void Promise.all(
+      stored.profiles.map(
+        async (p) =>
+          [
+            p.id,
+            (await achievementStorage.load(p.id)).unlockedCosmetics,
+          ] as const,
+      ),
+    ).then((rows) => {
+      if (alive) setUnlockedAvatarsByPlayer(Object.fromEntries(rows));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [stored.profiles]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -247,17 +378,29 @@ export default function Index() {
     const finalState = engine.endGame();
     setState(finalState);
     setGameResult(result);
+    processAchievement((record, run) => ({
+      record: {
+        ...record,
+        highestRunLevel: Math.max(record.highestRunLevel, finalState.runLevel),
+        highestSingleRunScore: Math.max(
+          record.highestSingleRunScore,
+          finalState.score,
+        ),
+      },
+      run: { ...run, score: finalState.score, runLevel: finalState.runLevel },
+    }));
     resultSave.current = persistResult(finalState);
     feedback.haptic('gameover');
     feedback.sound('gameover');
     setScreen('gameOver');
-  }, [engine, persistResult]);
+  }, [engine, persistResult, processAchievement]);
 
   const loseLife = useCallback(() => {
     const livesBefore = engine.getState().lives;
     const result = engine.handleWrongAnswer();
     if (result.state.lives === livesBefore) return;
     sessionWrong.current += 1;
+    processAchievement((record, run) => ({ record, run: recordLifeLoss(run) }));
     setState(result.state);
     feedback.haptic('wrong');
     feedback.sound('wrong');
@@ -268,7 +411,7 @@ export default function Index() {
       setState(result.state);
       if (result.state.status === 'gameOver') finishGame();
     }
-  }, [engine, finishGame]);
+  }, [engine, finishGame, processAchievement]);
 
   const {
     start: startTimer,
@@ -309,6 +452,9 @@ export default function Index() {
           },
           correct: sessionCorrect.current,
           wrong: sessionWrong.current,
+          achievementRun: achievementRunRef.current,
+          runUnlockedIds: runUnlocksRef.current.map((item) => item.id),
+          runCosmeticIds: runCosmeticsRef.current.map((item) => item.id),
         };
         sessionSaveQueue.current = sessionSaveQueue.current.then(() =>
           gameSessionStorage.save(snapshot),
@@ -336,6 +482,26 @@ export default function Index() {
     setSessionPlayerIdForDisplay(stored.activeProfileId);
     sessionCorrect.current = 0;
     sessionWrong.current = 0;
+    runUnlocksRef.current = [];
+    runCosmeticsRef.current = [];
+    setRunUnlocks([]);
+    setRunCosmetics([]);
+    const freshRun = newAchievementRun();
+    achievementRunRef.current = freshRun;
+    setAchievementRun(freshRun);
+    processAchievement((record, run) => {
+      const dates = record.uniqueDates.includes(localDateKey())
+        ? record.uniqueDates
+        : [...record.uniqueDates, localDateKey()];
+      return {
+        record: {
+          ...record,
+          gamesStarted: record.gamesStarted + 1,
+          uniqueDates: dates,
+        },
+        run,
+      };
+    });
     sessionId.current = `game-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     gameGeneration.current += 1;
     handledRewards.current.clear();
@@ -348,35 +514,73 @@ export default function Index() {
     setGameResult(null);
     setScreen('game');
     startTimer(next.timeRemaining);
-  }, [engine, saveSession, startTimer, stopTimer, stored.activeProfileId]);
+  }, [
+    engine,
+    processAchievement,
+    saveSession,
+    startTimer,
+    stopTimer,
+    stored.activeProfileId,
+  ]);
 
   const startGame = useCallback(() => {
     if (savedSession) {
-      Alert.alert(
-        'Replace unfinished game?',
-        'Starting a new game will replace your previous unfinished game. Continue?',
-        [
-          { text: 'Cancel', style: 'cancel' },
+      setAppDialog({
+        eyebrow: 'SAVE SLOT',
+        title: 'Replace unfinished game?',
+        message:
+          'Starting a new game will replace your previous unfinished game. Continue?',
+        actions: [
           {
-            text: 'Start New Game',
-            style: 'destructive',
-            onPress: beginNewGame,
+            label: 'CANCEL',
+            variant: 'secondary',
+            onPress: () => setAppDialog(null),
+          },
+          {
+            label: 'START NEW GAME',
+            variant: 'pink',
+            onPress: () => {
+              setAppDialog(null);
+              beginNewGame();
+            },
           },
         ],
-      );
+      });
       return;
     }
     beginNewGame();
   }, [beginNewGame, savedSession]);
 
-  const resumeSavedGame = useCallback(() => {
+  const resumeSavedGame = useCallback(async () => {
     if (!savedSession) return;
     stopTimer();
     sessionId.current = savedSession.sessionId;
     sessionPlayerId.current = savedSession.playerId;
+    const ownerAchievementRecord = await achievementStorage.load(
+      savedSession.playerId,
+    );
+    achievementRecordRef.current = ownerAchievementRecord;
+    setAchievementRecord(ownerAchievementRecord);
     setSessionPlayerIdForDisplay(savedSession.playerId);
     sessionCorrect.current = savedSession.correct;
     sessionWrong.current = savedSession.wrong;
+    const restoredRun = savedSession.achievementRun ?? newAchievementRun();
+    achievementRunRef.current = restoredRun;
+    setAchievementRun(restoredRun);
+    runUnlocksRef.current = (savedSession.runUnlockedIds ?? []).flatMap(
+      (id) => {
+        const a = ACHIEVEMENTS.find((x) => x.id === id);
+        return a ? [a] : [];
+      },
+    );
+    runCosmeticsRef.current = (savedSession.runCosmeticIds ?? []).flatMap(
+      (id) => {
+        const c = COSMETICS.find((x) => x.id === id);
+        return c ? [c] : [];
+      },
+    );
+    setRunUnlocks(runUnlocksRef.current);
+    setRunCosmetics(runCosmeticsRef.current);
     setDifficultyMode(savedSession.difficultyMode);
     engine.setDifficultyMode(savedSession.difficultyMode);
     const restored = engine.restoreGame(savedSession.state);
@@ -386,9 +590,9 @@ export default function Index() {
     setState(restored);
     setGameResult(null);
     setScreen('game');
-    if (restored.status === 'playing') startTimer(restored.timeRemaining);
+    if (restored.status === 'playing') setContinueCountdown(3);
     void rewardedAdService.prepare();
-  }, [engine, savedSession, startTimer, stopTimer]);
+  }, [engine, savedSession, stopTimer]);
 
   const pauseGame = useCallback(() => {
     const remaining = pauseTimer();
@@ -400,8 +604,23 @@ export default function Index() {
   const resumeGame = useCallback(() => {
     const next = engine.resumeGame();
     setState(next);
-    startTimer(next.timeRemaining);
-  }, [engine, startTimer]);
+    setContinueCountdown(3);
+  }, [engine]);
+
+  useEffect(() => {
+    if (continueCountdown === null) return;
+    const timeout = setTimeout(() => {
+      if (continueCountdown <= 1) {
+        setContinueCountdown(null);
+        if (engine.getState().status === 'playing') {
+          startTimer(engine.getState().timeRemaining);
+        }
+      } else {
+        setContinueCountdown(continueCountdown - 1);
+      }
+    }, 1000);
+    return () => clearTimeout(timeout);
+  }, [continueCountdown, engine, startTimer]);
 
   const backgroundPaused = useRef(false);
   useEffect(() => {
@@ -429,11 +648,23 @@ export default function Index() {
       feedback.sound('tap');
       const livesBefore = engine.getState().lives;
       const runLevelBefore = engine.getState().runLevel;
+      const roundRemaining = engine.getState().timeRemaining;
+      const roundTimerStart = new DifficultyManager(
+        undefined,
+        difficultyMode,
+      ).forLevel(engine.getState().timerDifficultyLevel).responseTimeMs;
       const result = engine.handleTap(tileId);
+      if (result.correct || result.state.status !== 'playing') {
+        setContinueCountdown(null);
+      }
       setState(result.state);
       if (!result.correct) {
         if (result.state.lives === livesBefore) return;
         sessionWrong.current += 1;
+        processAchievement((record, run) => ({
+          record,
+          run: recordWrongTap(run, result.state.lives < livesBefore),
+        }));
         saveSession(result.state, true);
         feedback.haptic('wrong');
         feedback.sound('wrong');
@@ -447,6 +678,28 @@ export default function Index() {
         return;
       }
       sessionCorrect.current += 1;
+      processAchievement((record, run) => ({
+        record: {
+          ...record,
+          totalCompletedRounds: record.totalCompletedRounds + 1,
+          highestRunLevel: Math.max(
+            record.highestRunLevel,
+            result.state.runLevel,
+          ),
+          highestCombo: Math.max(record.highestCombo, result.state.combo),
+          highestSingleRunScore: Math.max(
+            record.highestSingleRunScore,
+            result.state.score,
+          ),
+        },
+        run: recordCorrectRound(run, {
+          score: result.state.score,
+          runLevel: result.state.runLevel,
+          combo: result.state.combo,
+          startingMs: roundTimerStart,
+          remainingMs: roundRemaining,
+        }),
+      }));
       const reachedRewardLevel = crossedRewardedInterstitialLevel(
         runLevelBefore,
         result.state.runLevel,
@@ -476,44 +729,61 @@ export default function Index() {
         const paused = engine.pauseGame(remaining);
         setState(paused);
         saveSession(paused, true);
-        Alert.alert(
-          `Level ${result.state.runLevel} reached!`,
-          'Watch a short ad to earn one extra life?',
-          [
+        setAppDialog({
+          eyebrow: 'LEVEL MILESTONE',
+          title: `LEVEL ${result.state.runLevel} REACHED!`,
+          message: 'Watch a short ad to earn one extra life?',
+          dismissible: false,
+          actions: [
             {
-              text: 'Continue',
-              style: 'cancel',
+              label: 'KEEP PLAYING',
+              variant: 'secondary',
               onPress: () => {
+                setAppDialog(null);
                 const resumed = engine.resumeGame();
                 setState(resumed);
                 saveSession(resumed, true);
-                startTimer(resumed.timeRemaining);
+                setContinueCountdown(3);
               },
             },
             {
-              text: 'Watch ad',
+              label: 'WATCH AD · GET +1 LIFE',
               onPress: () => {
                 if (level15AdPending.current) return;
+                setAppDialog(null);
                 level15AdPending.current = true;
                 void rewardedInterstitialService
                   .showAd()
                   .then((outcome) => {
                     if (!mounted.current) return;
-                    let next = engine.getState();
-                    if (outcome.status === 'rewarded') {
-                      next = engine.grantBonusLife();
-                    } else {
-                      Alert.alert(
-                        'Reward unavailable',
-                        outcome.status === 'cancelled'
-                          ? 'The ad ended before the reward was earned.'
-                          : 'The ad could not be shown. You can continue without the extra life.',
-                      );
+                    if (outcome.status !== 'rewarded') {
+                      setAppDialog({
+                        eyebrow: 'BONUS LIFE',
+                        title: 'REWARD UNAVAILABLE',
+                        message:
+                          outcome.status === 'cancelled'
+                            ? 'The ad ended before the reward was earned.'
+                            : 'The ad could not be shown. Keep playing without the extra life.',
+                        actions: [
+                          {
+                            label: 'CONTINUE PLAYING',
+                            onPress: () => {
+                              setAppDialog(null);
+                              const resumed = engine.resumeGame();
+                              setState(resumed);
+                              saveSession(resumed, true);
+                              setContinueCountdown(3);
+                            },
+                          },
+                        ],
+                      });
+                      return;
                     }
-                    next = engine.resumeGame();
+                    engine.grantBonusLife();
+                    const next = engine.resumeGame();
                     setState(next);
                     saveSession(next, true);
-                    startTimer(next.timeRemaining);
+                    setContinueCountdown(3);
                   })
                   .finally(() => {
                     level15AdPending.current = false;
@@ -521,8 +791,7 @@ export default function Index() {
               },
             },
           ],
-          { cancelable: false },
-        );
+        });
       }
     },
     [
@@ -533,6 +802,8 @@ export default function Index() {
       scoreScale,
       startTimer,
       stopTimer,
+      processAchievement,
+      difficultyMode,
     ],
   );
 
@@ -557,18 +828,24 @@ export default function Index() {
       }
       if (handledRewards.current.has(outcome.transactionId)) return;
       handledRewards.current.add(outcome.transactionId);
+      // Discard the previous round's deadline before creating the revive round.
+      stopTimer();
       const next = engine.grantRevive();
       if (next.status !== 'playing') return;
+      processAchievement((record, run) => ({
+        record,
+        run: recordRewardedContinue(run, next.runLevel),
+      }));
       setState(next);
       saveSession(next, true);
-      startTimer(next.timeRemaining);
+      setContinueCountdown(3);
     } catch {
       setReviveMessage('The ad could not be shown. Please try again.');
     } finally {
       rewardPending.current = false;
       if (mounted.current) setReviveBusy(false);
     }
-  }, [engine, saveSession, startTimer]);
+  }, [engine, processAchievement, saveSession, startTimer, stopTimer]);
 
   const endRun = useCallback(() => {
     if (engine.getState().status !== 'reviveOffer') return;
@@ -697,6 +974,8 @@ export default function Index() {
         onActivate={switchProfile}
         onSave={saveProfile}
         onDelete={deleteProfile}
+        unlockedAvatars={achievementRecord.unlockedCosmetics}
+        unlockedAvatarsByPlayer={unlockedAvatarsByPlayer}
       />
     );
   if (screen === 'profiles')
@@ -711,6 +990,8 @@ export default function Index() {
         }}
         onSave={saveProfile}
         onDelete={deleteProfile}
+        unlockedAvatars={achievementRecord.unlockedCosmetics}
+        unlockedAvatarsByPlayer={unlockedAvatarsByPlayer}
       />
     );
   if (screen === 'leaderboard')
@@ -724,6 +1005,33 @@ export default function Index() {
         onBack={() => setScreen('home')}
       />
     );
+  if (screen === 'achievements')
+    return (
+      <AchievementScreen
+        record={achievementRecord}
+        run={achievementRun}
+        onBack={() => setScreen('home')}
+        onEquipBackground={(id) => {
+          const next = { ...achievementRecord, equippedBackground: id };
+          publishAchievementData(next, achievementRun);
+        }}
+        onEquipAvatar={(id) => {
+          const next = { ...achievementRecord, equippedAvatar: id };
+          publishAchievementData(next, achievementRun);
+          const active = stored.profiles.find(
+            (p) => p.id === stored.activeProfileId,
+          );
+          if (active) {
+            const profiles = stored.profiles.map((p) =>
+              p.id === active.id ? { ...p, avatarId: id } : p,
+            );
+            const data = { ...stored, profiles };
+            setStored(data);
+            void gameStorage.save(data);
+          }
+        }}
+      />
+    );
   if (screen === 'home')
     return (
       <HomeScreen
@@ -734,14 +1042,18 @@ export default function Index() {
           setLeaderboardDifficulty(difficultyMode);
           setScreen('leaderboard');
         }}
+        onAchievements={() => setScreen('achievements')}
         onSettings={() => setScreen('settings')}
         onPlay={startGame}
         onResume={savedSession ? resumeSavedGame : undefined}
+        dialog={appDialog}
+        onDismissDialog={() => setAppDialog(null)}
         resumeSummary={
           savedSession
             ? `${stored.profiles.find((p) => p.id === savedSession.playerId)?.name ?? 'Player'}  •  LEVEL ${savedSession.state.runLevel}  •  SCORE ${savedSession.state.score}`
             : null
         }
+        cosmeticId={achievementRecord.equippedBackground}
       />
     );
   if (screen === 'settings')
@@ -780,6 +1092,15 @@ export default function Index() {
             (profile) => profile.id === sessionPlayerIdForDisplay,
           ) ?? activeProfile!
         }
+        achievements={runUnlocks}
+        pointsEarned={runUnlocks.reduce((sum, a) => sum + a.points, 0)}
+        cosmetics={runCosmetics}
+        totalPoints={achievementRecord.points}
+        nextReward={
+          COSMETICS.find(
+            (c) => !achievementRecord.unlockedCosmetics.includes(c.id),
+          ) ?? null
+        }
         onReplay={startGame}
         onHome={goHome}
       />
@@ -798,6 +1119,14 @@ export default function Index() {
       reviveBusy={reviveBusy}
       reviveMessage={reviveMessage}
       onEndGame={endRun}
+      achievementNotice={screen === 'game' ? achievementNotice : null}
+      dialog={appDialog}
+      onDismissDialog={() => setAppDialog(null)}
+      continueCountdown={continueCountdown}
+      cosmeticBackgroundColor={
+        COSMETICS.find((c) => c.id === achievementRecord.equippedBackground)
+          ?.color
+      }
     />
   );
 }

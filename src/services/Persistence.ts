@@ -5,7 +5,7 @@ const STORAGE_KEY = '@color-rush/profiles-v2';
 const LEGACY_STORAGE_KEY = '@color-rush/preferences-v1';
 const SESSION_STORAGE_KEY = '@color-rush/unfinished-session-v2';
 const LEGACY_SESSION_STORAGE_KEY = '@color-rush/unfinished-session-v1';
-export const SAVED_SESSION_VERSION = 2;
+export const SAVED_SESSION_VERSION = 3;
 export const MAX_PLAYER_NAME_LENGTH = 20;
 
 export interface PlayerStatistics {
@@ -59,6 +59,9 @@ export interface SavedGameSession {
   state: GameState;
   correct: number;
   wrong: number;
+  achievementRun?: import('./AchievementService').AchievementRun;
+  runUnlockedIds?: string[];
+  runCosmeticIds?: string[];
 }
 
 const validSession = (value: unknown): value is SavedGameSession => {
@@ -72,6 +75,9 @@ const validSession = (value: unknown): value is SavedGameSession => {
     validMode(session.difficultyMode) &&
     typeof session.correct === 'number' &&
     typeof session.wrong === 'number' &&
+    (session.achievementRun === undefined ||
+      (typeof session.achievementRun === 'object' &&
+        session.achievementRun !== null)) &&
     !!state &&
     typeof state === 'object' &&
     ['playing', 'paused', 'reviveOffer'].includes(state.status) &&
@@ -98,7 +104,7 @@ const migrateLegacySession = (value: unknown): SavedGameSession | null => {
   const legacy = value as Record<string, unknown>;
   const legacyState = legacy.state;
   if (
-    legacy.version !== 1 ||
+    (legacy.version !== 1 && legacy.version !== 2) ||
     typeof legacyState !== 'object' ||
     legacyState === null
   )
@@ -106,6 +112,15 @@ const migrateLegacySession = (value: unknown): SavedGameSession | null => {
 
   const state = legacyState as Record<string, unknown>;
   const score = asCount(state.score);
+  if (legacy.version === 2) {
+    const migrated = {
+      ...legacy,
+      version: SAVED_SESSION_VERSION,
+      achievementRun: undefined,
+    };
+    delete (migrated as Record<string, unknown>).achievementRun;
+    return validSession(migrated) ? (migrated as SavedGameSession) : null;
+  }
   const oldLevel = Math.max(1, asCount(state.level, 1));
   const scoreBasedRunLevel = Math.floor(score / 500) + 1;
   const restoredState = { ...state };
@@ -150,7 +165,10 @@ export const gameSessionStorage = {
         return null;
       }
       try {
-        await AsyncStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(migrated));
+        await AsyncStorage.setItem(
+          SESSION_STORAGE_KEY,
+          JSON.stringify(migrated),
+        );
         await AsyncStorage.removeItem(LEGACY_SESSION_STORAGE_KEY);
       } catch {
         /* Keep the valid legacy record for another migration attempt. */

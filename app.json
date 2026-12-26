@@ -2,7 +2,7 @@
   "expo": {
     "name": "Color Rush",
     "slug": "color-rush",
-    "version": "0.2.1",
+    "version": "0.2.2",
     "icon": "./assets/icon/App Icon.png",
     "userInterfaceStyle": "dark",
     "scheme": "colorrush",
@@ -14,13 +14,15 @@
       },
       "package": "com.alphaprogaming24.colorrush",
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.alphaprogaming24.colorrush",
-      "versionCode": 6,
+      "versionCode": 7,
       "permissions": ["android.permission.VIBRATE", "com.google.android.gms.permission.AD_ID"],
       "blockedPermissions": ["android.permission.RECORD_AUDIO"]
     },
     "plugins": [
       "expo-router",
       "./plugins/withResizableActivity",
+      "./plugins/withOptimizedResourceShrinking",
+      "./plugins/withAndroid15EdgeToEdgeFix",
       [
         "expo-build-properties",
         {

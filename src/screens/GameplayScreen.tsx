@@ -9,6 +9,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ColorTile } from '@/src/components/ColorTile';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
+import {
+  ArcadeDialog,
+  type ArcadeDialogConfig,
+} from '@/src/components/ArcadeDialog';
 import { COLOR_CONFIG } from '@/src/game/config';
 import { DifficultyManager } from '@/src/game/DifficultyManager';
 import type { DifficultyMode, GameState } from '@/src/game/types';
@@ -26,6 +30,11 @@ export const GameplayScreen = ({
   reviveBusy,
   reviveMessage,
   onEndGame,
+  achievementNotice,
+  continueCountdown,
+  cosmeticBackgroundColor,
+  dialog,
+  onDismissDialog,
 }: {
   state: GameState;
   difficultyMode: DifficultyMode;
@@ -39,9 +48,20 @@ export const GameplayScreen = ({
   reviveBusy: boolean;
   reviveMessage: string | null;
   onEndGame: () => void;
+  achievementNotice?: {
+    name: string;
+    description: string;
+    points: number;
+    icon: string;
+  } | null;
+  continueCountdown: number | null;
+  cosmeticBackgroundColor?: string;
+  dialog: ArcadeDialogConfig | null;
+  onDismissDialog: () => void;
 }) => {
   const [gridSize, setGridSize] = useState({ width: 0, height: 0 });
   const [lifeScale] = useState(() => new Animated.Value(1));
+  const noticeOffset = useState(() => new Animated.Value(-14))[0];
   useEffect(() => {
     if (state.lives < 3) {
       Animated.sequence([
@@ -58,6 +78,16 @@ export const GameplayScreen = ({
       ]).start();
     }
   }, [lifeScale, state.lives]);
+  useEffect(() => {
+    if (!achievementNotice) return;
+    noticeOffset.setValue(-14);
+    Animated.spring(noticeOffset, {
+      toValue: 0,
+      friction: 8,
+      tension: 90,
+      useNativeDriver: true,
+    }).start();
+  }, [achievementNotice, noticeOffset]);
   const target = state.targetColor ? COLOR_CONFIG[state.targetColor] : null;
   const columns = Math.min(3, state.tiles.length);
   const rows = Math.ceil(state.tiles.length / columns);
@@ -87,8 +117,33 @@ export const GameplayScreen = ({
     `${Math.max(0, Math.round((state.timeRemaining / roundDuration) * 100))}%` as `${number}%`;
 
   return (
-    <SafeAreaView style={styles.page}>
+    <SafeAreaView
+      style={[
+        styles.page,
+        cosmeticBackgroundColor
+          ? { backgroundColor: cosmeticBackgroundColor }
+          : null,
+      ]}
+    >
       <View style={styles.game}>
+        {achievementNotice && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.achievementNotice,
+              { transform: [{ translateY: noticeOffset }] },
+            ]}
+          >
+            <Text style={styles.noticeIcon}>{achievementNotice.icon}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.noticeTitle}>{achievementNotice.name}</Text>
+              <Text style={styles.noticeCopy}>
+                {achievementNotice.description} · +{achievementNotice.points}{' '}
+                pts
+              </Text>
+            </View>
+          </Animated.View>
+        )}
         <View style={styles.headerRow}>
           <Animated.View
             accessibilityLabel={`${state.lives} lives remaining`}
@@ -195,11 +250,42 @@ export const GameplayScreen = ({
           <PrimaryButton label="END GAME" onPress={onEndGame} />
         </View>
       )}
+      {continueCountdown !== null && state.status === 'playing' && (
+        <View
+          accessibilityViewIsModal
+          style={styles.countdownOverlay}
+          accessibilityLiveRegion="assertive"
+        >
+          <Text accessibilityLabel={`Get ready, ${continueCountdown}`} style={styles.countdownNumber}>
+            {continueCountdown}
+          </Text>
+          <Text style={styles.countdownLabel}>GET READY!</Text>
+        </View>
+      )}
+      <ArcadeDialog dialog={dialog} onDismiss={onDismissDialog} />
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
+  achievementNotice: {
+    position: 'absolute',
+    top: 8,
+    left: 18,
+    right: 18,
+    zIndex: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    backgroundColor: '#242044',
+    borderColor: '#A78BFA',
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 10,
+  },
+  noticeIcon: { fontSize: 23 },
+  noticeTitle: { color: '#FFF', fontWeight: '900', fontSize: 12 },
+  noticeCopy: { color: '#D3CFF0', fontSize: 10, marginTop: 2 },
   page: { backgroundColor: '#17142E', flex: 1 },
   game: { flex: 1, padding: 20 },
   pauseOverlay: {
@@ -213,6 +299,31 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
+  },
+  countdownOverlay: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(23, 20, 46, 0.48)',
+    justifyContent: 'center',
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  countdownNumber: {
+    color: '#FDE047',
+    fontSize: 100,
+    fontWeight: '900',
+    textShadowColor: 'rgba(0, 0, 0, 0.35)',
+    textShadowOffset: { width: 0, height: 4 },
+    textShadowRadius: 10,
+  },
+  countdownLabel: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '900',
+    letterSpacing: 3,
+    marginTop: 4,
   },
   title: {
     color: '#FFFFFF',

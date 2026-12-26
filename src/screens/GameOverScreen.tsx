@@ -22,12 +22,22 @@ export const GameOverScreen = ({
   onReplay,
   onHome,
   player,
+  achievements = [],
+  pointsEarned = 0,
+  cosmetics = [],
+  totalPoints = 0,
+  nextReward = null,
 }: {
   state: GameState;
   result: GameResult | null;
   onReplay: () => void;
   onHome: () => void;
   player: PlayerProfile;
+  achievements?: { name: string; icon: string }[];
+  pointsEarned?: number;
+  cosmetics?: { name: string }[];
+  totalPoints?: number;
+  nextReward?: { name: string; points: number } | null;
 }) => {
   const reducedMotion = useReducedMotion();
   const [particles] = useState(() => CONFETTI.map(() => new Animated.Value(0)));
@@ -82,6 +92,28 @@ export const GameOverScreen = ({
         </View>
       )}
       <ScrollView contentContainerStyle={styles.content}>
+        {achievements.length > 0 && (
+          <View style={styles.achievementSummary}>
+            <Text style={styles.summaryTitle}>ACHIEVEMENTS UNLOCKED</Text>
+            <Text style={styles.summaryText}>
+              {achievements.map((a) => `${a.icon} ${a.name}`).join('  ·  ')}
+            </Text>
+            <Text style={styles.summaryText}>
+              +{pointsEarned} points · {totalPoints} total
+            </Text>
+            {cosmetics.length > 0 && (
+              <Text style={styles.summaryText}>
+                New: {cosmetics.map((c) => c.name).join(', ')}
+              </Text>
+            )}
+            {nextReward && (
+              <Text style={styles.summaryText}>
+                {Math.max(0, nextReward.points - totalPoints)} points to{' '}
+                {nextReward.name}
+              </Text>
+            )}
+          </View>
+        )}
         <View style={styles.header}>
           <Text style={styles.kicker}>COLOR RUSH ARCADE</Text>
           <Text style={styles.title}>GAME OVER</Text>
@@ -122,6 +154,17 @@ export const GameOverScreen = ({
 };
 
 const styles = StyleSheet.create({
+  achievementSummary: {
+    backgroundColor: '#211B3B',
+    borderColor: '#A78BFA',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 0,
+    gap: 4,
+  },
+  summaryTitle: { color: '#FDE047', fontWeight: '900', fontSize: 11 },
+  summaryText: { color: '#E8E3FA', fontSize: 11 },
   content: { flexGrow: 1, gap: 16, justifyContent: 'center', padding: 24 },
   confetti: {
     borderRadius: 3,

@@ -30,6 +30,12 @@ if (isProduction && !process.env.ADMOB_REWARDED_INTERSTITIAL_ANDROID_ID) {
   );
 }
 
+if (isProduction && !process.env.ADMOB_NATIVE_ADVANCED_ANDROID_ID) {
+  throw new Error(
+    'Set ADMOB_NATIVE_ADVANCED_ANDROID_ID for production builds. Configure a real AdMob native advanced unit ID.',
+  );
+}
+
 module.exports = {
   ...expo,
   platforms: ['android', 'web'],
@@ -40,6 +46,8 @@ module.exports = {
       androidRewardedUnitId: process.env.ADMOB_REWARDED_ANDROID_ID || null,
       androidRewardedInterstitialUnitId:
         process.env.ADMOB_REWARDED_INTERSTITIAL_ANDROID_ID || null,
+      androidNativeAdvancedUnitId:
+        process.env.ADMOB_NATIVE_ADVANCED_ANDROID_ID || null,
     },
   },
   plugins: [

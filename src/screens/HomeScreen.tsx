@@ -1,6 +1,5 @@
 import {
   Animated,
-  Alert,
   Linking,
   Pressable,
   ScrollView,
@@ -11,7 +10,12 @@ import {
 import { useEffect, useState } from 'react';
 import { ArcadeBackground } from '@/src/components/ArcadeBackground';
 import { PlayerCard } from '@/src/components/PlayerCard';
+import { NativeAdvancedAd } from '@/src/components/NativeAdvancedAd';
 import { PrimaryButton } from '@/src/components/PrimaryButton';
+import {
+  ArcadeDialog,
+  type ArcadeDialogConfig,
+} from '@/src/components/ArcadeDialog';
 import type { PlayerProfile } from '@/src/services/Persistence';
 import { useReducedMotion } from '@/src/hooks/useReducedMotion';
 
@@ -27,6 +31,10 @@ export const HomeScreen = ({
   activeProfile,
   onProfiles,
   onLeaderboard,
+  onAchievements,
+  cosmeticId,
+  dialog,
+  onDismissDialog,
 }: {
   bestScore: number;
   onSettings: () => void;
@@ -36,6 +44,10 @@ export const HomeScreen = ({
   activeProfile: PlayerProfile;
   onProfiles: () => void;
   onLeaderboard: () => void;
+  onAchievements: () => void;
+  cosmeticId?: string;
+  dialog: ArcadeDialogConfig | null;
+  onDismissDialog: () => void;
 }) => {
   const [playerIntro] = useState(() => new Animated.Value(0));
   const reducedMotion = useReducedMotion();
@@ -54,7 +66,7 @@ export const HomeScreen = ({
   const nextTarget = Math.max(100, (Math.floor(bestScore / 100) + 1) * 100);
   const challengeProgress = Math.min(1, bestScore / nextTarget);
   return (
-    <ArcadeBackground animatedShapes showBanner>
+    <ArcadeBackground animatedShapes showBanner cosmeticId={cosmeticId}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content}>
         <View style={styles.brandRow}>
           <View>
@@ -156,6 +168,7 @@ export const HomeScreen = ({
             </>
           )}
         </View>
+        <NativeAdvancedAd />
         <View style={styles.shortcuts}>
           <Pressable
             accessibilityRole="button"
@@ -174,12 +187,7 @@ export const HomeScreen = ({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="ACHIEVEMENTS"
-            onPress={() =>
-              Alert.alert(
-                'Achievements',
-                'Unlockable achievements are coming soon. For now, chase your next personal best!',
-              )
-            }
+            onPress={onAchievements}
             style={({ pressed }) => [
               styles.shortcut,
               styles.achievementShortcut,
@@ -188,7 +196,7 @@ export const HomeScreen = ({
           >
             <Text style={styles.shortcutIcon}>✦</Text>
             <Text style={styles.shortcutTitle}>ACHIEVEMENTS</Text>
-            <Text style={styles.shortcutCaption}>Coming soon</Text>
+            <Text style={styles.shortcutCaption}>Milestones & rewards</Text>
           </Pressable>
         </View>
 
@@ -204,6 +212,7 @@ export const HomeScreen = ({
           Privacy Policy
         </Text>
       </ScrollView>
+      <ArcadeDialog dialog={dialog} onDismiss={onDismissDialog} />
     </ArcadeBackground>
   );
 };

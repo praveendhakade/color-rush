@@ -11,26 +11,53 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/src/hooks/useReducedMotion';
 import { BannerAd } from '@/src/components/BannerAd';
+import { COSMETICS } from '../game/AchievementDefinitions';
 
 export const ArcadeBackground = ({
   children,
   animatedShapes = false,
   showBanner = false,
+  cosmeticId = 'default',
 }: {
   children: ReactNode;
   animatedShapes?: boolean;
   showBanner?: boolean;
+  cosmeticId?: string;
 }) => (
-  <SafeAreaView style={styles.page}>
+  <SafeAreaView
+    style={[
+      styles.page,
+      cosmeticId !== 'default' && {
+        backgroundColor:
+          COSMETICS.find((c) => c.id === cosmeticId)?.color ??
+          styles.page.backgroundColor,
+      },
+    ]}
+  >
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <View style={styles.glowPurple} />
       <View style={styles.glowCyan} />
       <View style={styles.glowPink} />
       {animatedShapes && (
         <>
-          <FloatingShape size={76} color="#8B5CF6" style={styles.shapeOne} duration={18000} />
-          <FloatingShape size={54} color="#22D3EE" style={styles.shapeTwo} duration={23000} />
-          <FloatingShape size={42} color="#F472B6" style={styles.shapeThree} duration={20000} />
+          <FloatingShape
+            size={76}
+            color="#8B5CF6"
+            style={styles.shapeOne}
+            duration={18000}
+          />
+          <FloatingShape
+            size={54}
+            color="#22D3EE"
+            style={styles.shapeTwo}
+            duration={23000}
+          />
+          <FloatingShape
+            size={42}
+            color="#F472B6"
+            style={styles.shapeThree}
+            duration={20000}
+          />
         </>
       )}
     </View>
@@ -75,10 +102,22 @@ const FloatingShape = ({
     return () => animation.stop();
   }, [duration, motion, reducedMotion]);
 
-  const rotateX = motion.interpolate({ inputRange: [0, 1], outputRange: ['-26deg', '26deg'] });
-  const rotateY = motion.interpolate({ inputRange: [0, 1], outputRange: ['32deg', '-32deg'] });
-  const rotateZ = motion.interpolate({ inputRange: [0, 1], outputRange: ['-12deg', '12deg'] });
-  const translateY = motion.interpolate({ inputRange: [0, 1], outputRange: [-12, 12] });
+  const rotateX = motion.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['-26deg', '26deg'],
+  });
+  const rotateY = motion.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['32deg', '-32deg'],
+  });
+  const rotateZ = motion.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['-12deg', '12deg'],
+  });
+  const translateY = motion.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-12, 12],
+  });
 
   return (
     <Animated.View

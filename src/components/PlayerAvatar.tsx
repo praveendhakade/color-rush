@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { COSMETICS } from '../game/AchievementDefinitions';
 
 export const AVATARS = [
   { id: 'sunny', emoji: '🌞', accent: '#FDE047' },
@@ -20,7 +21,14 @@ export const AVATARS = [
 ] as const;
 
 export const resolveAvatar = (avatarId: string) =>
-  AVATARS.find((avatar) => avatar.id === avatarId) ?? AVATARS[0]!;
+  COSMETICS.find((item) => item.type === 'avatar' && item.id === avatarId)
+    ? {
+        id: avatarId,
+        emoji: COSMETICS.find((item) => item.id === avatarId)?.emoji ?? '✨',
+        accent:
+          COSMETICS.find((item) => item.id === avatarId)?.color ?? '#FDE047',
+      }
+    : (AVATARS.find((avatar) => avatar.id === avatarId) ?? AVATARS[0]!);
 
 export const getAvatarAccent = (avatarId: string) =>
   resolveAvatar(avatarId).accent;

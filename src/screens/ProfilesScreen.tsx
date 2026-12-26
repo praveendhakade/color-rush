@@ -18,6 +18,7 @@ import {
   type PlayerProfile,
 } from '@/src/services/Persistence';
 import { useReducedMotion } from '@/src/hooks/useReducedMotion';
+import { COSMETICS } from '@/src/game/AchievementDefinitions';
 
 const AvatarChoice = ({
   avatar,
@@ -79,6 +80,8 @@ export const ProfilesScreen = ({
   onActivate,
   onSave,
   onDelete,
+  unlockedAvatars = [],
+  unlockedAvatarsByPlayer = {},
 }: {
   profiles: PlayerProfile[];
   activeProfileId: string | null;
@@ -91,6 +94,8 @@ export const ProfilesScreen = ({
     avatarId: string,
   ) => void;
   onDelete: (profile: PlayerProfile) => void;
+  unlockedAvatars?: string[];
+  unlockedAvatarsByPlayer?: Record<string, string[]>;
 }) => {
   const [editing, setEditing] = useState<PlayerProfile | null>(null);
   const [creating, setCreating] = useState(onboarding);
@@ -179,7 +184,24 @@ export const ProfilesScreen = ({
             />
             <Text style={styles.hint}>CHOOSE AN AVATAR</Text>
             <View style={styles.grid}>
-              {AVATARS.map((avatar) => (
+              {[
+                ...AVATARS,
+                ...COSMETICS.filter(
+                  (c) =>
+                    c.type === 'avatar' &&
+                    (
+                      unlockedAvatarsByPlayer[editing?.id ?? ''] ??
+                      unlockedAvatars
+                    ).includes(c.id),
+                ).map(
+                  (c) =>
+                    ({
+                      id: c.id,
+                      emoji: c.emoji ?? '✨',
+                      accent: c.color,
+                    }) as (typeof AVATARS)[number],
+                ),
+              ].map((avatar) => (
                 <AvatarChoice
                   key={avatar.id}
                   avatar={avatar}

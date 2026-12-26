@@ -1,13 +1,8 @@
 import { Platform } from 'react-native';
 import {
-  AdEventType,
-  AdsConsent,
-  AdsConsentPrivacyOptionsRequirementStatus,
-  MobileAds,
-  RewardedAd,
-  RewardedAdEventType,
-  TestIds,
-} from 'react-native-google-mobile-ads';
+  GoogleMobileAds,
+  isGoogleMobileAdsAvailable,
+} from '@/src/services/GoogleMobileAds';
 import { productionRewardedAdUnitId } from '@/src/services/AdMobConfig';
 
 export type RewardedAdResult =
@@ -23,12 +18,17 @@ export interface RewardedAdService {
   showPrivacyOptions(): Promise<void>;
 }
 
-const adUnitId = __DEV__ ? TestIds.REWARDED : productionRewardedAdUnitId;
+const adUnitId = __DEV__
+  ? 'ca-app-pub-3940256099942544/5224354917'
+  : productionRewardedAdUnitId;
 const isSupported =
+  isGoogleMobileAdsAvailable &&
   Boolean(adUnitId) &&
   (Platform.OS === 'android' || process.env.NODE_ENV === 'test');
 
-type AdInstance = ReturnType<typeof RewardedAd.createForAdRequest>;
+type AdInstance = ReturnType<
+  NonNullable<typeof GoogleMobileAds>['RewardedAd']['createForAdRequest']
+>;
 
 class GoogleRewardedAdService implements RewardedAdService {
   private ad: AdInstance | null = null;
@@ -52,10 +52,11 @@ class GoogleRewardedAdService implements RewardedAdService {
   }
 
   async showPrivacyOptions(): Promise<void> {
-    const info = await AdsConsent.showPrivacyOptionsForm();
+    if (!GoogleMobileAds) return;
+    const info = await GoogleMobileAds.AdsConsent.showPrivacyOptionsForm();
     this.privacyOptionsRequired =
       info.privacyOptionsRequirementStatus ===
-      AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
+      GoogleMobileAds.AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
     this.ad?.destroy();
     this.ad = null;
     this.initialized = false;
@@ -98,10 +99,13 @@ class GoogleRewardedAdService implements RewardedAdService {
       };
 
       subscriptions.push(
-        ad.addAdEventListener(RewardedAdEventType.EARNED_REWARD, () => {
-          earnedReward = true;
-        }),
-        ad.addAdEventListener(AdEventType.CLOSED, () => {
+        ad.addAdEventListener(
+          GoogleMobileAds!.RewardedAdEventType.EARNED_REWARD,
+          () => {
+            earnedReward = true;
+          },
+        ),
+        ad.addAdEventListener(GoogleMobileAds!.AdEventType.CLOSED, () => {
           finish(
             earnedReward
               ? {
@@ -111,7 +115,7 @@ class GoogleRewardedAdService implements RewardedAdService {
               : { status: 'cancelled' },
           );
         }),
-        ad.addAdEventListener(AdEventType.ERROR, () => {
+        ad.addAdEventListener(GoogleMobileAds!.AdEventType.ERROR, () => {
           finish({ status: 'failed' });
         }),
       );
@@ -124,7 +128,7 @@ class GoogleRewardedAdService implements RewardedAdService {
     if (!isSupported || !adUnitId) return false;
     if (!(await this.initialize())) return false;
 
-    const ad = RewardedAd.createForAdRequest(adUnitId);
+    const ad = GoogleMobileAds!.RewardedAd.createForAdRequest(adUnitId);
     this.ad = ad;
     return new Promise<boolean>((resolve) => {
       let settled = false;
@@ -143,8 +147,10 @@ class GoogleRewardedAdService implements RewardedAdService {
       };
 
       subscriptions.push(
-        ad.addAdEventListener(RewardedAdEventType.LOADED, () => finish(true)),
-        ad.addAdEventListener(AdEventType.ERROR, (error) => {
+        ad.addAdEventListener(GoogleMobileAds!.RewardedAdEventType.LOADED, () =>
+          finish(true),
+        ),
+        ad.addAdEventListener(GoogleMobileAds!.AdEventType.ERROR, (error) => {
           if (__DEV__) console.warn('Rewarded ad request failed', error);
           finish(false);
         }),
@@ -163,17 +169,20 @@ class GoogleRewardedAdService implements RewardedAdService {
 
     this.initializing = (async () => {
       try {
-        const consentInfo = await AdsConsent.requestInfoUpdate();
+        if (!GoogleMobileAds) return false;
+        const consentInfo =
+          await GoogleMobileAds.AdsConsent.requestInfoUpdate();
         const updatedConsent =
-          await AdsConsent.loadAndShowConsentFormIfRequired();
+          await GoogleMobileAds.AdsConsent.loadAndShowConsentFormIfRequired();
         this.privacyOptionsRequired =
           updatedConsent.privacyOptionsRequirementStatus ===
-          AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
+          GoogleMobileAds.AdsConsentPrivacyOptionsRequirementStatus.REQUIRED;
         if (!consentInfo.canRequestAds && !updatedConsent.canRequestAds) {
-          if (__DEV__) console.warn('Ad requests blocked by UMP consent state.');
+          if (__DEV__)
+            console.warn('Ad requests blocked by UMP consent state.');
           return false;
         }
-        await MobileAds().initialize();
+        await GoogleMobileAds.MobileAds().initialize();
         this.initialized = true;
         return true;
       } catch (error) {

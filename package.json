@@ -5,6 +5,7 @@
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
+    "start:local": "node scripts/start-local.js",
     "android": "expo start --android",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
