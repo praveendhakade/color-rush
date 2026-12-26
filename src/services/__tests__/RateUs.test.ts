@@ -26,7 +26,10 @@ describe('Rate Us listing link', () => {
     expect(failure).toHaveBeenCalledTimes(1);
     expect(errorSpy).toHaveBeenCalledWith(
       'Failed to open Google Play listing URL',
-      expect.objectContaining({ url: PLAY_STORE_WEB_URL, reason: 'cannot open' }),
+      expect.objectContaining({
+        url: PLAY_STORE_WEB_URL,
+        reason: 'cannot open',
+      }),
     );
     errorSpy.mockRestore();
   });

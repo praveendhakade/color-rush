@@ -59,15 +59,34 @@ describe('achievement definitions and evaluation', () => {
     expect(second.achievements).toEqual([]);
     expect(second.record.points).toBe(50);
   });
-  it('can earn every defined achievement with the exact run and lifetime thresholds',()=>{
-    const base=emptyAchievementRecord('all');
-    const survivor=evaluateAchievements(base,{...newAchievementRun(),runLevel:10});
-    const record={...survivor.record,gamesStarted:50,uniqueDates:['1','2','3','4','5','6','7'],highestCombo:20};
-    const run={...newAchievementRun(),runLevel:40,score:2500,correctStreak:50,noMistakes:20,fastRounds:10,usedContinue:true,continueLevel:1,roundsAfterContinue:5,unbroken:15};
-    const rest=evaluateAchievements(record,run);
+  it('can earn every defined achievement with the exact run and lifetime thresholds', () => {
+    const base = emptyAchievementRecord('all');
+    const survivor = evaluateAchievements(base, {
+      ...newAchievementRun(),
+      runLevel: 10,
+    });
+    const record = {
+      ...survivor.record,
+      gamesStarted: 50,
+      uniqueDates: ['1', '2', '3', '4', '5', '6', '7'],
+      highestCombo: 20,
+    };
+    const run = {
+      ...newAchievementRun(),
+      runLevel: 40,
+      score: 2500,
+      correctStreak: 50,
+      noMistakes: 20,
+      fastRounds: 10,
+      usedContinue: true,
+      continueLevel: 1,
+      roundsAfterContinue: 5,
+      unbroken: 15,
+    };
+    const rest = evaluateAchievements(record, run);
     expect(rest.record.unlockedIds).toHaveLength(24);
     expect(rest.record.points).toBe(490);
-    expect(rest.record.unlockedCosmetics).toEqual(COSMETICS.map(c=>c.id));
+    expect(rest.record.unlockedCosmetics).toEqual(COSMETICS.map((c) => c.id));
   });
   it('tracks current run score, continued rounds and fast rounds', () => {
     const record = emptyAchievementRecord('p1');

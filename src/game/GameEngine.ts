@@ -184,9 +184,8 @@ export class GameEngine {
     return this.scores.calculate({
       combo,
       timeRemaining,
-      responseTimeMs: this.difficulty.forLevel(
-        this.state.timerDifficultyLevel,
-      ).responseTimeMs,
+      responseTimeMs: this.difficulty.forLevel(this.state.timerDifficultyLevel)
+        .responseTimeMs,
     });
   }
 

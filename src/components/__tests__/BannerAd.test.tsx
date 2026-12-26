@@ -23,7 +23,10 @@ jest.mock('@/src/services/RewardedAdService', () => ({
 
 describe('BannerAd', () => {
   beforeAll(() => {
-    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });
+    Object.defineProperty(Platform, 'OS', {
+      configurable: true,
+      value: 'android',
+    });
   });
 
   afterAll(() => {

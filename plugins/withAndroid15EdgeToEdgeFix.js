@@ -22,7 +22,9 @@ function patchReactNative(projectRoot) {
   if (!statusBar.includes('import android.os.Build')) {
     const buildImportAnchor = 'import android.animation.ValueAnimator\n';
     if (!statusBar.includes(buildImportAnchor)) {
-      throw new Error(`Could not add Android version import to ${statusBarPath}.`);
+      throw new Error(
+        `Could not add Android version import to ${statusBarPath}.`,
+      );
     }
     statusBar = statusBar.replace(
       buildImportAnchor,

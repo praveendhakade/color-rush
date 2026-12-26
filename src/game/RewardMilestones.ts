@@ -5,4 +5,5 @@ export const crossedRewardedInterstitialLevel = (
   previousRunLevel: number,
   currentRunLevel: number,
   nextMilestone: number,
-): boolean => previousRunLevel < nextMilestone && currentRunLevel >= nextMilestone;
+): boolean =>
+  previousRunLevel < nextMilestone && currentRunLevel >= nextMilestone;

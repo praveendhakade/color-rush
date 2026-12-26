@@ -143,7 +143,9 @@ describe('GameEngine', () => {
     const engine = createEngine();
     let state = engine.startGame();
     for (let answer = 0; answer < 5; answer += 1) {
-      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      const right = state.tiles.find(
+        (tile) => tile.color === state.targetColor,
+      )!;
       state = engine.handleTap(right.id, state.timeRemaining).state;
     }
     const { score, runLevel } = state;
@@ -166,17 +168,24 @@ describe('GameEngine', () => {
     const engine = createEngine();
     let state = engine.startGame();
     for (let answer = 0; answer < 7; answer += 1) {
-      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      const right = state.tiles.find(
+        (tile) => tile.color === state.targetColor,
+      )!;
       state = engine.handleTap(right.id, state.timeRemaining).state;
     }
     const firstRunLevel = state.runLevel;
     expect(firstRunLevel).toBeGreaterThan(1);
 
     state = engine.handleWrongAnswer().state;
-    expect(state).toMatchObject({ runLevel: firstRunLevel, timerDifficultyLevel: 1 });
+    expect(state).toMatchObject({
+      runLevel: firstRunLevel,
+      timerDifficultyLevel: 1,
+    });
     state = engine.resumeGame();
     for (let answer = 0; answer < 6; answer += 1) {
-      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      const right = state.tiles.find(
+        (tile) => tile.color === state.targetColor,
+      )!;
       state = engine.handleTap(right.id, state.timeRemaining).state;
     }
     const secondRunLevel = state.runLevel;
@@ -184,14 +193,19 @@ describe('GameEngine', () => {
     expect(state.timerDifficultyLevel).toBeGreaterThan(1);
 
     state = engine.handleWrongAnswer().state;
-    expect(state).toMatchObject({ runLevel: secondRunLevel, timerDifficultyLevel: 1 });
+    expect(state).toMatchObject({
+      runLevel: secondRunLevel,
+      timerDifficultyLevel: 1,
+    });
   });
 
   it('resets timer difficulty after a rewarded continue while preserving run level and score', () => {
     const engine = createEngine();
     let state = engine.startGame();
     for (let answer = 0; answer < 7; answer += 1) {
-      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      const right = state.tiles.find(
+        (tile) => tile.color === state.targetColor,
+      )!;
       state = engine.handleTap(right.id, state.timeRemaining).state;
     }
     const { runLevel, score } = state;
@@ -255,7 +269,9 @@ describe('GameEngine', () => {
     const engine = createEngine();
     let state = engine.startGame();
     for (let answer = 0; answer < 5; answer += 1) {
-      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      const right = state.tiles.find(
+        (tile) => tile.color === state.targetColor,
+      )!;
       state = engine.handleTap(right.id, state.timeRemaining).state;
     }
     expect(state.timerDifficultyLevel).toBe(3);
@@ -266,7 +282,9 @@ describe('GameEngine', () => {
     const engine = createEngine();
     let state = engine.startGame();
     for (let answer = 0; answer < 7; answer += 1) {
-      const right = state.tiles.find((tile) => tile.color === state.targetColor)!;
+      const right = state.tiles.find(
+        (tile) => tile.color === state.targetColor,
+      )!;
       state = engine.handleTap(right.id, state.timeRemaining).state;
     }
     expect(state.runLevel).toBeGreaterThan(1);

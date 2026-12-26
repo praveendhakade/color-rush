@@ -109,7 +109,9 @@ export default function Index() {
   const level15AdPending = useRef(false);
   const mounted = useRef(true);
   const [reviveBusy, setReviveBusy] = useState(false);
-  const [continueCountdown, setContinueCountdown] = useState<number | null>(null);
+  const [continueCountdown, setContinueCountdown] = useState<number | null>(
+    null,
+  );
   const [reviveMessage, setReviveMessage] = useState<string | null>(null);
   const [privacyOptionsRequired, setPrivacyOptionsRequired] = useState(false);
   const [privacyOptionsError, setPrivacyOptionsError] = useState<string | null>(
@@ -845,7 +847,7 @@ export default function Index() {
       rewardPending.current = false;
       if (mounted.current) setReviveBusy(false);
     }
-  }, [engine, processAchievement, saveSession, startTimer, stopTimer]);
+  }, [engine, processAchievement, saveSession, stopTimer]);
 
   const endRun = useCallback(() => {
     if (engine.getState().status !== 'reviveOffer') return;

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Text } from 'react-native';
 import App from '@/app/index';
 
 jest.mock('react-native-google-mobile-ads', () => ({
@@ -33,6 +34,12 @@ jest.mock('@/src/services/RewardedAdService', () => ({
   },
 }));
 
+jest.mock('@/src/services/RewardedInterstitialService', () => ({
+  rewardedInterstitialService: {
+    prepare: jest.fn().mockResolvedValue(false),
+  },
+}));
+
 jest.mock('@react-native-async-storage/async-storage', () => ({
   getItem: jest.fn().mockResolvedValue(null),
   setItem: jest.fn().mockResolvedValue(null),
@@ -43,8 +50,18 @@ const COLORS = ['RED', 'BLUE', 'GREEN', 'YELLOW', 'PURPLE', 'ORANGE'] as const;
 const getTarget = (
   view: ReturnType<typeof render>,
 ): (typeof COLORS)[number] => {
-  const target = COLORS.find((color) =>
-    view.queryByText(`Choose the tile labeled ${color}.`),
+  const hint = view.UNSAFE_root.findAllByType(Text).find((node) => {
+    const children = node.props.children;
+    return (
+      Array.isArray(children) && children[0] === 'Choose the tile labeled '
+    );
+  });
+  if (!hint) throw new Error('The game target was not rendered.');
+  const children = hint.props.children as unknown[];
+  const target = children.find(
+    (child): child is (typeof COLORS)[number] =>
+      typeof child === 'string' &&
+      COLORS.includes(child as (typeof COLORS)[number]),
   );
   if (!target) throw new Error('The game target was not rendered.');
   return target;
@@ -56,18 +73,32 @@ const getWrongTarget = (
 ): (typeof COLORS)[number] => {
   const wrongTarget = COLORS.find(
     (color) =>
-      color !== target && view.queryAllByLabelText(`${color} tile`).length > 0,
+      color !== target &&
+      view.UNSAFE_root.findAllByProps({ accessibilityLabel: `${color} tile` })
+        .length > 0,
   );
   if (!wrongTarget) throw new Error('The game did not render a decoy tile.');
   return wrongTarget;
 };
 
-const makeMistakes = (view: ReturnType<typeof render>, count: number) => {
+const makeMistakes = async (view: ReturnType<typeof render>, count: number) => {
   for (let life = 0; life < count; life += 1) {
-    const wrongTarget = getWrongTarget(view, getTarget(view));
-    fireEvent.press(view.getAllByLabelText(`${wrongTarget} tile`)[0]!);
+    await waitFor(() => expect(getTarget(view)).toBeTruthy());
+    let wrongTarget: (typeof COLORS)[number] | undefined;
+    await waitFor(() => {
+      wrongTarget = getWrongTarget(view, getTarget(view));
+      expect(wrongTarget).toBeTruthy();
+    });
+    fireEvent.press(
+      view.UNSAFE_root.findAllByProps({
+        accessibilityLabel: `${wrongTarget} tile`,
+      })[0]!,
+    );
     const continueButton = view.queryByLabelText('TAP TO CONTINUE');
-    if (continueButton) fireEvent.press(continueButton);
+    if (continueButton) {
+      fireEvent.press(continueButton);
+      await waitFor(() => expect(getTarget(view)).toBeTruthy());
+    }
   }
 };
 
@@ -107,7 +138,7 @@ describe('complete gameplay loop', () => {
     expect(view.getByText('COMBO x1')).toBeTruthy();
     expect(view.getByText(/SCORE [1-9]/)).toBeTruthy();
 
-    makeMistakes(view, 3);
+    await makeMistakes(view, 3);
     expect(view.getByText("DON'T GIVE UP!")).toBeTruthy();
     expect(view.getByText(/SCORE:/)).toBeTruthy();
     fireEvent.press(view.getByLabelText('END GAME'));
@@ -116,7 +147,7 @@ describe('complete gameplay loop', () => {
     fireEvent.press(view.getByLabelText('PLAY AGAIN'));
     expect(view.getByText(/TAP/)).toBeTruthy();
 
-    makeMistakes(view, 3);
+    await makeMistakes(view, 3);
     fireEvent.press(view.getByLabelText('END GAME'));
     fireEvent.press(view.getByLabelText('HOME'));
     expect(view.getByText('COLOR RUSH')).toBeTruthy();
@@ -130,17 +161,43 @@ describe('complete gameplay loop', () => {
     expect(view.getByLabelText('3 lives remaining')).toBeTruthy();
     const target = getTarget(view);
     fireEvent.press(view.getAllByLabelText(`${target} tile`)[0]!);
-    expect(view.getByText('SCORE 200')).toBeTruthy();
-    makeMistakes(view, 3);
+    expect(
+      view.UNSAFE_root.findAllByType(Text).some((node) => {
+        const children = node.props.children;
+        return (
+          Array.isArray(children) &&
+          children[0] === 'SCORE ' &&
+          children[1] === 200
+        );
+      }),
+    ).toBe(true);
+    await makeMistakes(view, 3);
     expect(view.getByText('WATCH AN AD TO GET 1 EXTRA LIFE')).toBeTruthy();
     fireEvent.press(view.getByTestId('rewarded-revive-button'));
     await waitFor(() =>
-      expect(view.getByLabelText('1 lives remaining')).toBeTruthy(),
+      expect(
+        view.UNSAFE_root.findAllByProps({
+          accessibilityLabel: '1 lives remaining',
+        }).length,
+      ).toBeGreaterThan(0),
     );
-    expect(view.getByText('SCORE 200')).toBeTruthy();
-    expect(view.queryByText("DON'T GIVE UP!")).toBeNull();
+    expect(
+      view.UNSAFE_root.findAllByType(Text).some((node) => {
+        const children = node.props.children;
+        return (
+          Array.isArray(children) &&
+          children[0] === 'SCORE ' &&
+          children[1] === 200
+        );
+      }),
+    ).toBe(true);
+    expect(
+      view.UNSAFE_root.findAllByType(Text).some((node) =>
+        node.props.children?.includes?.("DON'T GIVE UP!"),
+      ),
+    ).toBe(false);
 
-    makeMistakes(view, 1);
+    await makeMistakes(view, 1);
     expect(view.getByText('GAME OVER')).toBeTruthy();
   });
 

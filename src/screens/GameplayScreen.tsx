@@ -256,7 +256,10 @@ export const GameplayScreen = ({
           style={styles.countdownOverlay}
           accessibilityLiveRegion="assertive"
         >
-          <Text accessibilityLabel={`Get ready, ${continueCountdown}`} style={styles.countdownNumber}>
+          <Text
+            accessibilityLabel={`Get ready, ${continueCountdown}`}
+            style={styles.countdownNumber}
+          >
             {continueCountdown}
           </Text>
           <Text style={styles.countdownLabel}>GET READY!</Text>

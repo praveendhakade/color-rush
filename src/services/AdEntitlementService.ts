@@ -27,4 +27,3 @@ class AdEntitlementService {
 }
 
 export const adEntitlementService = new AdEntitlementService();
-

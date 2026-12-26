@@ -5,8 +5,7 @@ export const PLAY_STORE_MARKET_URL = `market://details?id=${ANDROID_PACKAGE_ID}`
 export const PLAY_STORE_WEB_URL = `https://play.google.com/store/apps/details?id=${ANDROID_PACKAGE_ID}`;
 
 export type PlayStoreListingResult =
-  | { status: 'opened' }
-  | { status: 'failed'; reason: string };
+  { status: 'opened' } | { status: 'failed'; reason: string };
 
 /** Open the Play listing with the HTTPS URL supported by the installed device. */
 export const openPlayStoreListing = async (
@@ -14,7 +13,8 @@ export const openPlayStoreListing = async (
   _platform = Platform.OS,
 ): Promise<PlayStoreListingResult> => {
   try {
-    if (__DEV__) console.info('Opening Google Play listing', PLAY_STORE_WEB_URL);
+    if (__DEV__)
+      console.info('Opening Google Play listing', PLAY_STORE_WEB_URL);
     await openURL(PLAY_STORE_WEB_URL);
     if (__DEV__) console.info('Google Play listing intent completed');
     return { status: 'opened' };
